@@ -2,26 +2,27 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 import asyncio
 import json
 import logging
-import threading
 import secrets
-
+import threading
 from collections.abc import Callable
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
-from urllib.parse import urlsplit
 from pydantic import ValidationError
 
-from app.cli import create_conversation_service_with_runtime
+from app.cli import (
+    create_conversation_service_with_runtime,
+    create_grounded_answer_service_with_runtime,
+)
 from app.config import load_settings, validate_public_mode_settings
 from app.runtime.exceptions import RuntimeErrorBase
 from app.runtime.ollama_runtime import OllamaRuntime
@@ -70,9 +71,7 @@ class RequestBodyLimitMiddleware:
         if settings is None:
             scope_state = scope.get("state") or {}
             settings = (
-                scope_state.get("settings")
-                if isinstance(scope_state, dict)
-                else None
+                scope_state.get("settings") if isinstance(scope_state, dict) else None
             )
         limit = getattr(
             settings,
@@ -125,17 +124,19 @@ class RequestBodyLimitMiddleware:
             request_id,
             method,
         )
-        await send({
-            "type": "http.response.start",
-            "status": 413,
-            "headers": [
-                (b"content-type", b"application/json; charset=utf-8"),
-                (b"content-length", str(len(body)).encode("ascii")),
-                (b"x-content-type-options", b"nosniff"),
-                (b"referrer-policy", b"no-referrer"),
-                (b"x-request-id", request_id.encode("ascii")),
-            ],
-        })
+        await send(
+            {
+                "type": "http.response.start",
+                "status": 413,
+                "headers": [
+                    (b"content-type", b"application/json; charset=utf-8"),
+                    (b"content-length", str(len(body)).encode("ascii")),
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"referrer-policy", b"no-referrer"),
+                    (b"x-request-id", request_id.encode("ascii")),
+                ],
+            }
+        )
         await send({"type": "http.response.body", "body": body})
 
 
@@ -164,6 +165,7 @@ def create_app(
     service_factory: ServiceFactory | None = None,
     *,
     conversation_service_factory: Callable[[], Any] | None = None,
+    grounded_answer_service_factory: Callable[[Any, Any], Any] | None = None,
 ) -> FastAPI:
     """Create the HADOTA API application."""
 
@@ -182,9 +184,7 @@ def create_app(
                         timeout=SESSION_CLEANUP_INTERVAL_SECONDS,
                     )
                 except asyncio.TimeoutError:
-                    await asyncio.to_thread(
-                        session_manager.cleanup_expired
-                    )
+                    await asyncio.to_thread(session_manager.cleanup_expired)
 
         try:
             if service_factory is None:
@@ -213,8 +213,8 @@ def create_app(
             if service_factory is None:
                 runtime = OllamaRuntime(settings=settings)
                 application.state.runtime = runtime
-                application.state.create_conversation_service = (
-                    lambda: create_conversation_service_with_runtime(runtime)
+                application.state.create_conversation_service = lambda: (
+                    create_conversation_service_with_runtime(runtime)
                 )
             else:
                 runtime, service = service_factory()
@@ -229,6 +229,12 @@ def create_app(
                     if conversation_service_factory is not None
                     else lambda: service
                 )
+
+            application.state.grounded_answer_service = (
+                grounded_answer_service_factory(runtime, settings)
+                if grounded_answer_service_factory is not None
+                else None
+            )
 
             yield
         finally:
@@ -248,6 +254,7 @@ def create_app(
                 "settings",
                 "create_conversation_service",
                 "conversation_service",
+                "grounded_answer_service",
             ):
                 if hasattr(application.state, name):
                     setattr(application.state, name, None)
@@ -289,10 +296,12 @@ def create_app(
     async def validate_request_origin(request: Request, call_next):
         """Reject disallowed browser origins on state-changing API requests."""
 
-        if (
-            request.url.path.startswith("/api/")
-            and request.method in {"POST", "PUT", "PATCH", "DELETE"}
-        ):
+        if request.url.path.startswith("/api/") and request.method in {
+            "POST",
+            "PUT",
+            "PATCH",
+            "DELETE",
+        }:
             origin = request.headers.get("origin")
             settings = getattr(request.app.state, "settings", None)
             public_mode = getattr(settings, "public_mode", False)
@@ -305,6 +314,7 @@ def create_app(
 
             if origin:
                 configured_origins = getattr(settings, "allowed_origins", "")
+
                 def parse_origin(value: str):
                     """Return a normalized HTTP(S) origin, or None if invalid."""
                     try:
@@ -349,11 +359,7 @@ def create_app(
                     if same_origin is not None:
                         allowed_origins.add(same_origin)
 
-
-                if (
-                    request_origin is None
-                    or request_origin not in allowed_origins
-                ):
+                if request_origin is None or request_origin not in allowed_origins:
                     return JSONResponse(
                         status_code=403,
                         content={"error": "Origin not allowed."},
@@ -383,9 +389,7 @@ def create_app(
             window_seconds=getattr(settings, "session_rate_limit_window_seconds", 60),
         )
         manager.enforce_global_generation_rate_limit(
-            max_requests=getattr(
-                settings, "global_generation_rate_limit_requests", 20
-            ),
+            max_requests=getattr(settings, "global_generation_rate_limit_requests", 20),
             window_seconds=getattr(
                 settings, "global_generation_rate_limit_window_seconds", 60
             ),
@@ -466,7 +470,10 @@ def create_app(
                 if model_name not in available_models:
                     return JSONResponse(
                         status_code=503,
-                        content={"status": "unavailable", "reason": "model_unavailable"},
+                        content={
+                            "status": "unavailable",
+                            "reason": "model_unavailable",
+                        },
                     )
         except Exception:
             return JSONResponse(
@@ -634,7 +641,10 @@ def create_app(
                 blocking=False,
             )
         except ConversationBusyError:
-            return public_error(409, "This conversation is generating a response; try deleting it again later.")
+            return public_error(
+                409,
+                "This conversation is generating a response; try deleting it again later.",
+            )
 
         if not deleted:
             return public_error(404, "Conversation not found.")
@@ -657,7 +667,9 @@ def create_app(
         enforce_generation_rate_limit(request, session_id)
         semaphore = request.app.state.generation_semaphore
         if not semaphore.acquire(blocking=False):
-            return public_error(429, "The assistant is busy. Please wait and try again.")
+            return public_error(
+                429, "The assistant is busy. Please wait and try again."
+            )
         try:
             with manager.conversation_operation(
                 session_id,
@@ -707,7 +719,7 @@ def create_app(
         payload: SendMessageRequest,
         request: Request,
     ):
-        """Generate a complete assistant response."""
+        """Generate a complete assistant response for the selected mode."""
 
         session_id = get_session_id(request)
         manager: SessionManager = request.app.state.session_manager
@@ -727,15 +739,41 @@ def create_app(
                 conversation_id,
                 blocking=False,
             ) as entry:
-                result = await run_sync_operation_to_completion(
-                    entry.service.send_message,
-                    payload.content,
-                )
+                if payload.mode == "document_qa":
+                    grounded_service = getattr(
+                        request.app.state,
+                        "grounded_answer_service",
+                        None,
+                    )
+                    if grounded_service is None:
+                        return public_error(
+                            503,
+                            "Document QA is temporarily unavailable.",
+                        )
 
-                if not result.done:
-                    return public_error(
-                        503,
-                        "The assistant could not complete the response.",
+                    grounded_result = await run_sync_operation_to_completion(
+                        grounded_service.answer,
+                        payload.content,
+                    )
+                    assistant_text = grounded_result.answer.answer
+                    continuation_available = False
+                else:
+                    result = await run_sync_operation_to_completion(
+                        entry.service.send_message,
+                        payload.content,
+                    )
+
+                    if not result.done:
+                        return public_error(
+                            503,
+                            "The assistant could not complete the response.",
+                        )
+
+                    assistant_text = result.text
+                    continuation_available = (
+                        entry.service.continuation_available
+                        if isinstance(entry.service.continuation_available, bool)
+                        else False
                     )
 
                 # Derive a short title from the first user message; no extra model call.
@@ -752,14 +790,10 @@ def create_app(
                 return MessageResponse(
                     conversation_id=conversation_id,
                     role="assistant",
-                    content=result.text,
+                    content=assistant_text,
                     title=getattr(entry, "title", None),
                     done=True,
-                    continuation_available=(
-                        entry.service.continuation_available
-                        if isinstance(entry.service.continuation_available, bool)
-                        else False
-                    ),
+                    continuation_available=continuation_available,
                 )
         except RuntimeErrorBase:
             return public_error(
@@ -770,7 +804,6 @@ def create_app(
             return public_error(422, "The message could not be processed.")
         finally:
             semaphore.release()
-
     frontend_dir = Path(__file__).resolve().parents[2] / "frontend"
     application.mount(
         "/",
@@ -781,4 +814,6 @@ def create_app(
     return application
 
 
-app = create_app()
+app = create_app(
+    grounded_answer_service_factory=create_grounded_answer_service_with_runtime,
+)
