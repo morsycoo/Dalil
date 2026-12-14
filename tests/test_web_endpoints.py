@@ -1,5 +1,5 @@
-from unittest.mock import Mock
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
 
@@ -17,6 +17,7 @@ def make_runtime(healthy=True):
 def make_service_factory(runtime, service):
     def factory():
         return runtime, service
+
     return factory
 
 
@@ -107,6 +108,36 @@ def test_send_message_returns_completed_assistant_response():
     assert response.json()["content"] == "Hello from HADOTA"
     assert response.json()["role"] == "assistant"
     assert response.json()["done"] is True
+    service.send_message.assert_called_once_with("Hello")
+
+
+def test_send_message_explicit_general_chat_mode_preserves_existing_path():
+    app, service = make_app()
+    service.send_message.return_value = SimpleNamespace(
+        text="Hello from HADOTA",
+        done=True,
+    )
+
+    with TestClient(app) as client:
+        assert client.post("/api/session").status_code == 200
+        created = client.post("/api/conversations", json={})
+        conversation_id = created.json()["conversation_id"]
+
+        response = client.post(
+            f"/api/conversations/{conversation_id}/messages",
+            json={
+                "content": "Hello",
+                "mode": "general_chat",
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversation_id"] == conversation_id
+    assert body["content"] == "Hello from HADOTA"
+    assert body["role"] == "assistant"
+    assert body["done"] is True
+    assert "citations" not in body
     service.send_message.assert_called_once_with("Hello")
 
 
@@ -210,9 +241,7 @@ def test_delete_session_cookie_uses_secure_setting():
 
 def test_disallowed_origin_is_rejected():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -224,9 +253,7 @@ def test_disallowed_origin_is_rejected():
 
 def test_allowed_origin_can_create_session():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -240,9 +267,9 @@ def test_request_without_origin_remains_supported():
     with TestClient(app) as client:
         response = client.post("/api/session")
     assert response.status_code == 200
+
+
 from urllib.parse import urlsplit
-
-
 
 
 def test_public_mode_requires_origin_header():
@@ -259,11 +286,10 @@ def test_public_mode_requires_origin_header():
     assert response.status_code == 403
     assert response.json() == {"error": "Origin header required."}
 
+
 def test_origin_hostname_comparison_is_case_insensitive():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -274,9 +300,7 @@ def test_origin_hostname_comparison_is_case_insensitive():
 
 def test_origin_different_port_is_rejected():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -287,9 +311,7 @@ def test_origin_different_port_is_rejected():
 
 def test_origin_with_path_is_rejected():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -300,9 +322,7 @@ def test_origin_with_path_is_rejected():
 
 def test_null_origin_is_rejected():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -313,9 +333,7 @@ def test_null_origin_is_rejected():
 
 def test_origin_with_userinfo_is_rejected():
     app, _ = make_app()
-    app.state.settings = RuntimeSettings(
-        allowed_origins="http://localhost:8000"
-    )
+    app.state.settings = RuntimeSettings(allowed_origins="http://localhost:8000")
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
@@ -391,6 +409,7 @@ def test_public_mode_starts_with_secure_settings(monkeypatch) -> None:
 
     runtime.close.assert_called_once()
 
+
 def test_periodic_cleanup_runs_and_shutdown_waits_for_active_cleanup(monkeypatch):
     import threading
 
@@ -414,23 +433,15 @@ def test_periodic_cleanup_runs_and_shutdown_waits_for_active_cleanup(monkeypatch
         def close_all(self):
             closed_after_cleanup.append(cleanup_finished.is_set())
 
-    monkeypatch.setattr(
-        web_main, "SessionManager", TrackingSessionManager
-    )
-    monkeypatch.setattr(
-        web_main, "SESSION_CLEANUP_INTERVAL_SECONDS", 0.01
-    )
+    monkeypatch.setattr(web_main, "SessionManager", TrackingSessionManager)
+    monkeypatch.setattr(web_main, "SESSION_CLEANUP_INTERVAL_SECONDS", 0.01)
 
     app, _ = make_app()
     release_thread = None
 
     with TestClient(app):
-        assert cleanup_started.wait(timeout=2), (
-            "Periodic cleanup did not start."
-        )
-        release_thread = threading.Timer(
-            0.1, allow_cleanup_to_finish.set
-        )
+        assert cleanup_started.wait(timeout=2), "Periodic cleanup did not start."
+        release_thread = threading.Timer(0.1, allow_cleanup_to_finish.set)
         release_thread.start()
 
     if release_thread is not None:
@@ -448,12 +459,8 @@ def test_periodic_cleanup_does_not_run_after_shutdown(monkeypatch):
 
     session_manager = Mock()
 
-    monkeypatch.setattr(
-        web_main, "SessionManager", lambda **kwargs: session_manager
-    )
-    monkeypatch.setattr(
-        web_main, "SESSION_CLEANUP_INTERVAL_SECONDS", 0.05
-    )
+    monkeypatch.setattr(web_main, "SessionManager", lambda **kwargs: session_manager)
+    monkeypatch.setattr(web_main, "SESSION_CLEANUP_INTERVAL_SECONDS", 0.05)
 
     app, _ = make_app()
 
