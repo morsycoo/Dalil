@@ -86,3 +86,30 @@ def test_message_response_defaults_to_completed_assistant_message():
         "done": True,
         "continuation_available": False,
     }
+
+
+@pytest.mark.parametrize(
+    ("payload", "expected_mode"),
+    [
+        ({"content": "Hello"}, "general_chat"),
+        (
+            {"content": "Find this in my documents.", "mode": "document_qa"},
+            "document_qa",
+        ),
+        (
+            {"content": "Hello", "mode": "general_chat"},
+            "general_chat",
+        ),
+    ],
+)
+def test_send_message_request_accepts_mode_and_preserves_legacy_default(
+    payload,
+    expected_mode,
+):
+    request = SendMessageRequest(**payload)
+    assert request.mode == expected_mode
+
+
+def test_send_message_request_rejects_unsupported_mode():
+    with pytest.raises(ValidationError):
+        SendMessageRequest(content="Hello", mode="unknown")
