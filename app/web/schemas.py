@@ -1,5 +1,7 @@
 """Pydantic schemas for the HADOTA web API."""
 
+from typing import Literal
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -36,6 +38,11 @@ class SendMessageRequest(StrictRequestModel):
         min_length=1,
         max_length=4000,
         description="The user's message.",
+    )
+    
+    mode: Literal["general_chat", "document_qa"] = Field(
+        default="general_chat",
+        description="Assistant mode for this message.",
     )
 
     @field_validator("content", mode="before")
