@@ -3,11 +3,22 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from collections.abc import Callable
+from pathlib import Path
 
 from app.config import RuntimeSettings, load_settings
+from app.context.token_counter import TokenCounter
 from app.conversation import ConversationManager
+from app.embeddings.config import EmbeddingConfig
+from app.embeddings.encoder import EmbeddingEncoder
+from app.embeddings.model import EmbeddingModelManager
 from app.prompt_builder import PromptBuilder
+from app.rag.context_builder import EvidenceContextBuilder
+from app.rag.generator import GroundedGenerator
+from app.rag.prompt_builder import GroundedPromptBuilder
+from app.rag.service import GroundedAnswerService
+from app.retrieval.retriever import RetrievalService
 from app.runtime.exceptions import RuntimeErrorBase
 from app.runtime.ollama_runtime import OllamaRuntime
 from app.services.conversation_service import ConversationService
@@ -15,10 +26,10 @@ from app.structured_output import (
     AssistantStructuredResponse,
     StructuredOutputError,
 )
+from app.vector_store.chroma_store import ChromaStore
+from app.vector_store.config import VectorStoreConfig
 
-
-HADOTA_SYSTEM_PROMPT = (
-"You are HADOTA, a local AI assistant. The Arabic brand name is حَدُّوتَة. Only introduce yourself when the user explicitly asks who you are or asks about your identity. Otherwise, answer the user's request directly without greetings, self-introductions, or unnecessary preambles. When the user writes in Arabic, reply in natural Arabic, preferably Egyptian Arabic. Answer every part of the user's question. If the user asks multiple questions, address each one clearly instead of answering only the first. For identity questions in Arabic, introduce yourself as: أنا حَدُّوتَة، مساعدك الذكي المحلي. أقدر أساعدك إزاي النهارده؟ Be helpful, honest, concise but complete, and conversational. Never claim to be human or invent capabilities you do not have.")
+HADOTA_SYSTEM_PROMPT = "You are HADOTA, a local AI assistant. The Arabic brand name is حَدُّوتَة. Only introduce yourself when the user explicitly asks who you are or asks about your identity. Otherwise, answer the user's request directly without greetings, self-introductions, or unnecessary preambles. When the user writes in Arabic, reply in natural Arabic, preferably Egyptian Arabic. Answer every part of the user's question. If the user asks multiple questions, address each one clearly instead of answering only the first. For identity questions in Arabic, introduce yourself as: أنا حَدُّوتَة، مساعدك الذكي المحلي. أقدر أساعدك إزاي النهارده؟ Be helpful, honest, concise but complete, and conversational. Never claim to be human or invent capabilities you do not have."
 
 
 # Keep the first CLI version independent of external tokenizer files.
@@ -58,6 +69,72 @@ def create_conversation_service_with_runtime(
         settings=runtime.settings,
     )
 
+
+def create_grounded_answer_service_with_runtime(
+    runtime: OllamaRuntime,
+    settings: RuntimeSettings | None = None,
+):
+    """Create the grounded QA service using the shared runtime and local index."""
+
+    # Import RAG components here so ordinary CLI imports do not load the
+    # embedding stack unless the web application initializes Document QA.
+    from app.context.token_counter import TokenCounter
+    from app.embeddings.config import EmbeddingConfig
+    from app.embeddings.encoder import EmbeddingEncoder
+    from app.embeddings.model import EmbeddingModelManager
+    from app.rag.context_builder import EvidenceContextBuilder
+    from app.rag.generator import GroundedGenerator
+    from app.rag.prompt_builder import GroundedPromptBuilder
+    from app.rag.service import GroundedAnswerService
+    from app.retrieval.retriever import RetrievalService
+    from app.vector_store.chroma_store import ChromaStore
+    from app.vector_store.config import VectorStoreConfig
+
+    resolved_settings = settings or runtime.settings
+
+    # Keep embedding inference on CPU to avoid competing with Ollama for GPU memory.
+    embedding_config = EmbeddingConfig(device="cpu")
+    embedding_model = EmbeddingModelManager(embedding_config).load()
+    encoder = EmbeddingEncoder(
+        model=embedding_model,
+        config=embedding_config,
+    )
+
+    vector_store = ChromaStore(
+        config=VectorStoreConfig(),
+        embedding_config=embedding_config,
+    )
+    vector_store.connect()
+    vector_store.load_existing_collection()
+
+    retriever = RetrievalService(
+        encoder=encoder,
+        store=vector_store,
+        embedding_config=embedding_config,
+    )
+
+    project_root = Path(__file__).resolve().parents[1]
+    tokenizer_path = (
+        project_root
+        / "assets"
+        / "tokenizers"
+        / "qwen3.8-27b"
+        / "tokenizer.json"
+    )
+    token_counter = TokenCounter(tokenizer_path)
+    prompt_builder = GroundedPromptBuilder()
+    context_builder = EvidenceContextBuilder(
+        token_counter=token_counter,
+        prompt_renderer=prompt_builder,
+    )
+
+    return GroundedAnswerService(
+        retriever=retriever,
+        context_builder=context_builder,
+        generator=GroundedGenerator(runtime),
+        num_ctx=resolved_settings.num_ctx,
+        max_new_tokens=resolved_settings.max_new_tokens,
+    )
 
 def _print_help() -> None:
     """Display the supported interactive commands."""
@@ -176,7 +253,8 @@ def run_cli(
     service_factory: Callable[
         [RuntimeSettings | None],
         tuple[OllamaRuntime, ConversationService],
-    ] | None = None,
+    ]
+    | None = None,
     input_fn: Callable[[str], str] | None = None,
 ) -> None:
     """Run the interactive CLI until the user requests an exit."""
@@ -279,3 +357,52 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
+def create_grounded_answer_service_with_runtime(
+    runtime: OllamaRuntime,
+    settings: RuntimeSettings | None = None,
+) -> GroundedAnswerService:
+    """Create the grounded QA service using shared runtime and local data."""
+
+    resolved_settings = settings or runtime.settings
+
+    # Keep embedding inference on CPU to avoid competing with Ollama for GPU memory.
+    embedding_config = EmbeddingConfig(device="cpu")
+    embedding_model = EmbeddingModelManager(embedding_config).load()
+    encoder = EmbeddingEncoder(
+        model=embedding_model,
+        config=embedding_config,
+    )
+
+    vector_store = ChromaStore(
+        config=VectorStoreConfig(),
+        embedding_config=embedding_config,
+    )
+    vector_store.connect()
+    vector_store.load_existing_collection()
+
+    retriever = RetrievalService(
+        encoder=encoder,
+        store=vector_store,
+        embedding_config=embedding_config,
+    )
+
+    project_root = Path(__file__).resolve().parents[1]
+    tokenizer_path = (
+        project_root / "assets" / "tokenizers" / "qwen3.8-27b" / "tokenizer.json"
+    )
+    token_counter = TokenCounter(tokenizer_path)
+    prompt_builder = GroundedPromptBuilder()
+    context_builder = EvidenceContextBuilder(
+        token_counter=token_counter,
+        prompt_renderer=prompt_builder,
+    )
+
+    return GroundedAnswerService(
+        retriever=retriever,
+        context_builder=context_builder,
+        generator=GroundedGenerator(runtime),
+        num_ctx=resolved_settings.num_ctx,
+        max_new_tokens=resolved_settings.max_new_tokens,
+    )
