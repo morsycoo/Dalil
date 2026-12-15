@@ -225,6 +225,45 @@ def test_send_message_document_qa_mode_dispatches_to_grounded_service(
     conversation_service.send_message.assert_not_called()
 
 
+def test_document_qa_hides_rag_errors_and_rolls_back_user_message():
+    from app.conversation import ConversationManager
+    from app.rag.exceptions import InvalidCitationError
+
+    runtime = make_runtime()
+    conversation_service = make_service()
+    conversation_service.conversation = ConversationManager()
+    conversation_service.continuation_available = False
+
+    grounded_service = Mock()
+    grounded_service.answer.side_effect = InvalidCitationError(
+        "Internal detail: unknown evidence identifier E999"
+    )
+    app = create_app(
+        make_service_factory(runtime, conversation_service),
+        grounded_answer_service_factory=lambda _runtime, _settings: grounded_service,
+    )
+
+    query = "Ask a question about the documents."
+    with TestClient(app) as client:
+        assert client.post("/api/session").status_code == 200
+        created = client.post("/api/conversations", json={})
+        conversation_id = created.json()["conversation_id"]
+        response = client.post(
+            f"/api/conversations/{conversation_id}/messages",
+            json={"content": query, "mode": "document_qa"},
+        )
+        history_response = client.get(
+            f"/api/conversations/{conversation_id}"
+        )
+
+    assert response.status_code == 503
+    assert "E999" not in response.text
+    assert "unknown evidence identifier" not in response.text
+    assert history_response.status_code == 200
+    assert history_response.json()["messages"] == []
+    grounded_service.answer.assert_called_once_with(query)
+    conversation_service.send_message.assert_not_called()
+
 def test_send_message_rejects_blank_content():
     app, service = make_app()
     with TestClient(app) as client:
