@@ -5,6 +5,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.rag.models import Citation
+
 MessageRole = Literal["system", "user", "assistant"]
 
 ConversationTurnRole = Literal["user", "assistant"]
@@ -27,6 +29,10 @@ class ConversationMessage(BaseModel):
         min_length=1,
         description="The textual content of the conversation message.",
     )
+
+    mode: Literal["general_chat", "document_qa"] | None = None
+    status: Literal["answered", "insufficient_evidence"] | None = None
+    citations: tuple[Citation, ...] = ()
 
     @field_validator("content", mode="before")
     @classmethod
@@ -87,17 +93,35 @@ class ConversationManager:
                 content=content,
             )
 
-    def add_user_message(self, content: str) -> ConversationMessage:
-        """Append a validated user message to the conversation."""
+    def add_user_message(
+        self,
+        content: str,
+        *,
+        mode: Literal["general_chat", "document_qa"] | None = None,
+    ) -> ConversationMessage:
+        """Append a validated user message, optionally retaining its mode."""
 
         with self._lock:
-            return self._add_message("user", content)
+            return self._add_message("user", content, mode=mode)
 
-    def add_assistant_message(self, content: str) -> ConversationMessage:
-        """Append a validated assistant message to the conversation."""
+    def add_assistant_message(
+        self,
+        content: str,
+        *,
+        mode: Literal["general_chat", "document_qa"] | None = None,
+        status: Literal["answered", "insufficient_evidence"] | None = None,
+        citations: tuple[Citation, ...] | None = None,
+    ) -> ConversationMessage:
+        """Append a validated assistant message and optional QA metadata."""
 
         with self._lock:
-            return self._add_message("assistant", content)
+            return self._add_message(
+                "assistant",
+                content,
+                mode=mode,
+                status=status,
+                citations=citations,
+            )
 
     def replace_last_assistant_message(
         self,
@@ -163,14 +187,25 @@ class ConversationManager:
         self,
         role: ConversationTurnRole,
         content: str,
+        *,
+        mode: Literal["general_chat", "document_qa"] | None = None,
+        status: Literal["answered", "insufficient_evidence"] | None = None,
+        citations: tuple[Citation, ...] | None = None,
     ) -> ConversationMessage:
-        """Validate and append a user or assistant message."""
+        """Validate and append a turn with optional assistant metadata."""
+
+        message_fields = {}
+        if mode is not None:
+            message_fields["mode"] = mode
+        if status is not None:
+            message_fields["status"] = status
+        if citations is not None:
+            message_fields["citations"] = citations
 
         message = ConversationMessage(
             role=role,
             content=content,
+            **message_fields,
         )
-
         self._messages.append(message)
-
         return message
