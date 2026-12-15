@@ -8,7 +8,8 @@
     busy: false,
     activeRequests: new Set(),
     sessionReady: false,
-    closing: false
+    closing: false,
+    mode: "general_chat"
   };
 
   const transcript = $("transcript");
@@ -18,8 +19,24 @@
   const sendButton = $("send-button");
   const notice = $("notice");
   const toast = $("toast");
+  const modeInputs = Array.from(
+    document.querySelectorAll('input[name="chat-mode"]')
+  );
   let toastTimer;
   let navigationVersion = 0;
+
+  function setSelectedMode(mode) {
+    state.mode = mode === "document_qa" ? "document_qa" : "general_chat";
+    for (const option of modeInputs) {
+      option.checked = option.value === state.mode;
+    }
+  }
+
+  for (const option of modeInputs) {
+    option.addEventListener("change", () => {
+      if (option.checked) setSelectedMode(option.value);
+    });
+  }
 
   async function api(path, options = {}) {
     const response = await fetch(path, {
@@ -115,6 +132,15 @@
     label.className = "message-role";
     label.textContent = role === "user" ? "\u0623\u0646\u062a" : "\u062d\u064e\u062f\u0651\u064f\u0648\u062a\u064e\u0629";
     article.appendChild(label);
+
+    if (options.mode) article.dataset.mode = options.mode;
+    if (options.status) article.dataset.status = options.status;
+    if (role === "assistant" && options.mode === "document_qa") {
+      const modeLabel = document.createElement("div");
+      modeLabel.className = "message-mode";
+      modeLabel.textContent = "إجابة من المستندات";
+      article.appendChild(modeLabel);
+    }
 
     const body = document.createElement("div");
     body.className = "message-content";
@@ -230,6 +256,10 @@
       const data = await api(`/api/conversations/${encodeURIComponent(id)}`);
       if (navigation !== navigationVersion) return;
       state.conversationId = data.conversation_id;
+      const lastModeMessage = [...(data.messages || [])]
+        .reverse()
+        .find((message) => message.mode);
+      setSelectedMode(lastModeMessage?.mode || "general_chat");
       syncBusyUI();
       $("current-title").textContent = data.title || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
       messages.replaceChildren();
@@ -246,7 +276,9 @@
               continuationAvailable:
                 message.role === "assistant" &&
                 data.continuation_available === true &&
-                message === data.messages[data.messages.length - 1]
+                message === data.messages[data.messages.length - 1],
+              mode: message.mode,
+              status: message.status
             }
           );
         }
@@ -322,10 +354,7 @@
     const content = text.trim();
     if (!content) return;
 
-    const selectedMode = document.querySelector(
-      'input[name="chat-mode"]:checked'
-    );
-    const mode = retryOptions.mode || selectedMode?.value || "general_chat";
+    const mode = retryOptions.mode || state.mode;
     if (
       retryOptions.conversationId &&
       state.conversationId !== retryOptions.conversationId
@@ -372,7 +401,9 @@
       if (data.done) {
         if (data.title) $("current-title").textContent = data.title;
         addMessage("assistant", data.content || "", {
-          continuationAvailable: data.continuation_available === true
+          continuationAvailable: data.continuation_available === true,
+          mode: data.mode,
+          status: data.status
         });
         setConnection(true, "\u062c\u0627\u0647\u0632");
       } else {
@@ -488,6 +519,7 @@
       state.sessionReady = false;
       state.conversationId = null;
       state.conversations = [];
+      setSelectedMode("general_chat");
       renderConversationList();
       showWelcome();
       $("current-title").textContent = "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";

@@ -80,6 +80,14 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
 .message.assistant { align-self: stretch; max-width: 100%; }
 .message-role { font-size: 11px; color: var(--gold); }
 .message.user .message-role { color: #b7b8c0; }
+.message-mode {
+  align-self: flex-start;
+  padding: 3px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--gold);
+  font-size: 11px;
+}
 .message-content {
   line-height: 1.95; font-size: 15px; overflow-wrap: anywhere;
   unicode-bidi: plaintext; white-space: pre-wrap;
