@@ -1,4 +1,6 @@
 from types import SimpleNamespace
+import pytest
+import pytest
 from unittest.mock import Mock
 
 from fastapi.testclient import TestClient
@@ -139,6 +141,57 @@ def test_send_message_explicit_general_chat_mode_preserves_existing_path():
     assert body["done"] is True
     assert "citations" not in body
     service.send_message.assert_called_once_with("Hello")
+
+
+@pytest.mark.parametrize(
+    ("status", "answer_text"),
+    [
+        ("answered", "Grounded answer"),
+        ("insufficient_evidence", "No supporting evidence was found."),
+    ],
+)
+def test_send_message_document_qa_mode_dispatches_to_grounded_service(
+    status,
+    answer_text,
+):
+    runtime = make_runtime()
+    conversation_service = make_service()
+    grounded_service = Mock()
+    grounded_service.answer.return_value = SimpleNamespace(
+        answer=SimpleNamespace(status=status, answer=answer_text),
+    )
+
+    app = create_app(
+        make_service_factory(runtime, conversation_service),
+        grounded_answer_service_factory=lambda _runtime, _settings: grounded_service,
+    )
+
+    with TestClient(app) as client:
+        assert client.post("/api/session").status_code == 200
+        created = client.post("/api/conversations", json={})
+        conversation_id = created.json()["conversation_id"]
+
+        response = client.post(
+            f"/api/conversations/{conversation_id}/messages",
+            json={
+                "content": "Find the answer in my documents.",
+                "mode": "document_qa",
+            },
+        )
+
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversation_id"] == conversation_id
+    assert body["content"] == answer_text
+    assert body["role"] == "assistant"
+    assert body["done"] is True
+    assert body["mode"] == "document_qa"
+    assert body["status"] == status
+    assert "citations" not in body
+    grounded_service.answer.assert_called_once_with(
+        "Find the answer in my documents."
+    )
+    conversation_service.send_message.assert_not_called()
 
 
 def test_send_message_rejects_blank_content():
