@@ -84,6 +84,7 @@ def test_message_response_defaults_to_completed_assistant_message():
         "content": "Hello",
         "mode": None,
         "status": None,
+        "citations": None,
         "title": None,
         "done": True,
         "continuation_available": False,

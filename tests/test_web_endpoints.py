@@ -154,11 +154,25 @@ def test_send_message_document_qa_mode_dispatches_to_grounded_service(
     status,
     answer_text,
 ):
+    from app.conversation import ConversationManager
+    from app.rag.models import Citation
+
     runtime = make_runtime()
     conversation_service = make_service()
+    conversation_service.conversation = ConversationManager()
+    conversation_service.continuation_available = False
+
+    citation = Citation(
+        evidence_id="E1",
+        file_name="guide.md",
+        section_path=["Guide", "Limits"],
+    )
+    citations = (citation,) if status == "answered" else ()
+
     grounded_service = Mock()
     grounded_service.answer.return_value = SimpleNamespace(
         answer=SimpleNamespace(status=status, answer=answer_text),
+        citations=citations,
     )
 
     app = create_app(
@@ -166,6 +180,7 @@ def test_send_message_document_qa_mode_dispatches_to_grounded_service(
         grounded_answer_service_factory=lambda _runtime, _settings: grounded_service,
     )
 
+    query = "Find the answer in my documents."
     with TestClient(app) as client:
         assert client.post("/api/session").status_code == 200
         created = client.post("/api/conversations", json={})
@@ -173,10 +188,10 @@ def test_send_message_document_qa_mode_dispatches_to_grounded_service(
 
         response = client.post(
             f"/api/conversations/{conversation_id}/messages",
-            json={
-                "content": "Find the answer in my documents.",
-                "mode": "document_qa",
-            },
+            json={"content": query, "mode": "document_qa"},
+        )
+        history_response = client.get(
+            f"/api/conversations/{conversation_id}"
         )
 
     assert response.status_code == 200
@@ -187,10 +202,26 @@ def test_send_message_document_qa_mode_dispatches_to_grounded_service(
     assert body["done"] is True
     assert body["mode"] == "document_qa"
     assert body["status"] == status
-    assert "citations" not in body
-    grounded_service.answer.assert_called_once_with(
-        "Find the answer in my documents."
-    )
+    assert body["citations"] == [item.model_dump() for item in citations]
+
+    assert history_response.status_code == 200
+    history_messages = history_response.json()["messages"]
+    assert history_messages == [
+        {
+            "role": "user",
+            "content": query,
+            "mode": "document_qa",
+        },
+        {
+            "role": "assistant",
+            "content": answer_text,
+            "mode": "document_qa",
+            "status": status,
+            "citations": [item.model_dump() for item in citations],
+        },
+    ]
+
+    grounded_service.answer.assert_called_once_with(query)
     conversation_service.send_message.assert_not_called()
 
 
