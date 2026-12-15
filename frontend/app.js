@@ -321,6 +321,11 @@
   async function sendMessage(text, retryOptions = {}) {
     const content = text.trim();
     if (!content) return;
+
+    const selectedMode = document.querySelector(
+      'input[name="chat-mode"]:checked'
+    );
+    const mode = retryOptions.mode || selectedMode?.value || "general_chat";
     if (
       retryOptions.conversationId &&
       state.conversationId !== retryOptions.conversationId
@@ -351,7 +356,10 @@
     try {
       const data = await api(
         `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
-        { method: "POST", body: JSON.stringify({ content }) }
+        {
+          method: "POST",
+          body: JSON.stringify({ content, mode })
+        }
       );
 
       pending.remove();
@@ -396,7 +404,8 @@
         failed.remove();
         sendMessage(content, {
           conversationId,
-          reuseUserArticle: userArticle
+          reuseUserArticle: userArticle,
+          mode
         });
       });
 
