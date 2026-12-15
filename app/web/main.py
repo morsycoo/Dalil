@@ -612,13 +612,7 @@ def create_app(
                 "conversation_id": conversation_id,
                 "title": getattr(entry, "title", None),
                 "continuation_available": entry.service.continuation_available,
-                "messages": [
-                    {
-                        "role": message.role,
-                        "content": message.content,
-                    }
-                    for message in messages
-                ],
+                "messages": [message.model_dump(exclude_unset=True) for message in messages],
             }
 
         return await asyncio.to_thread(read_conversation)
@@ -752,12 +746,30 @@ def create_app(
                             "Document QA is temporarily unavailable.",
                         )
 
-                    grounded_result = await run_sync_operation_to_completion(
-                        grounded_service.answer,
+                    conversation = entry.service.conversation
+                    conversation.add_user_message(
                         payload.content,
+                        mode=payload.mode,
                     )
-                    assistant_text = grounded_result.answer.answer
-                    continuation_available = False
+                    try:
+                        grounded_result = await run_sync_operation_to_completion(
+                            grounded_service.answer,
+                            payload.content,
+                        )
+                        assistant_text = grounded_result.answer.answer
+                        continuation_available = False
+                        conversation.add_assistant_message(
+                            assistant_text,
+                            mode=payload.mode,
+                            status=grounded_result.answer.status,
+                            citations=grounded_result.citations,
+                        )
+                    except BaseException:
+                        conversation.remove_last_message_if(
+                            role="user",
+                            content=payload.content,
+                        )
+                        raise
                 else:
                     result = await run_sync_operation_to_completion(
                         entry.service.send_message,
@@ -799,6 +811,7 @@ def create_app(
                 if payload.mode == "document_qa":
                     response_fields["mode"] = "document_qa"
                     response_fields["status"] = grounded_result.answer.status
+                    response_fields["citations"] = list(grounded_result.citations)
 
                 return MessageResponse(**response_fields)
         except RuntimeErrorBase:

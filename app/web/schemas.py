@@ -2,6 +2,8 @@
 
 from typing import Literal
 
+from app.rag.models import Citation
+
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
@@ -82,6 +84,7 @@ class MessageResponse(BaseModel):
     content: str
     mode: Literal["general_chat", "document_qa"] | None = None
     status: Literal["answered", "insufficient_evidence"] | None = None
+    citations: list[Citation] | None = None
     title: str | None = None
     done: bool = True
     continuation_available: bool = False
