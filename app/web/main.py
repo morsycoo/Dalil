@@ -713,6 +713,7 @@ def create_app(
     @application.post(
         "/api/conversations/{conversation_id}/messages",
         response_model=MessageResponse,
+        response_model_exclude_unset=True,
     )
     async def send_message(
         conversation_id: str,
@@ -787,14 +788,19 @@ def create_app(
                             title = (shortened or title[:52]) + "..."
                         entry.title = title
 
-                return MessageResponse(
-                    conversation_id=conversation_id,
-                    role="assistant",
-                    content=assistant_text,
-                    title=getattr(entry, "title", None),
-                    done=True,
-                    continuation_available=continuation_available,
-                )
+                response_fields = {
+                    "conversation_id": conversation_id,
+                    "role": "assistant",
+                    "content": assistant_text,
+                    "title": getattr(entry, "title", None),
+                    "done": True,
+                    "continuation_available": continuation_available,
+                }
+                if payload.mode == "document_qa":
+                    response_fields["mode"] = "document_qa"
+                    response_fields["status"] = grounded_result.answer.status
+
+                return MessageResponse(**response_fields)
         except RuntimeErrorBase:
             return public_error(
                 503,
