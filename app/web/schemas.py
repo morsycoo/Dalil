@@ -80,6 +80,8 @@ class MessageResponse(BaseModel):
     conversation_id: str
     role: str = "assistant"
     content: str
+    mode: Literal["general_chat", "document_qa"] | None = None
+    status: Literal["answered", "insufficient_evidence"] | None = None
     title: str | None = None
     done: bool = True
     continuation_available: bool = False
