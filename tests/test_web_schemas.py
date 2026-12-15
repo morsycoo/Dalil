@@ -82,6 +82,8 @@ def test_message_response_defaults_to_completed_assistant_message():
         "conversation_id": "conversation-123",
         "role": "assistant",
         "content": "Hello",
+        "mode": None,
+        "status": None,
         "title": None,
         "done": True,
         "continuation_available": False,
