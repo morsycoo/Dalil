@@ -180,6 +180,42 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
 .pending::after { content: ""; display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); margin-right: 8px; animation: pulse 1s infinite alternate; }
 @keyframes pulse { to { opacity: .25; } }
 .composer-area { width: 100%; max-width: 920px; margin: 0 auto; padding: 10px 30px 20px; }
+.mode-selector {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 0;
+  border: 0;
+}
+
+.mode-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.mode-option:has(input:checked) {
+  border-color: var(--gold);
+  background: var(--panel-soft);
+  color: var(--text);
+}
+
+.mode-option input {
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.mode-option:focus-within {
+  outline: 2px solid var(--gold);
+  outline-offset: 2px;
+}
 .composer { border: 1px solid #393b43; background: #191b22; border-radius: 15px; padding: 14px 15px 11px; }
 .composer:focus-within { border-color: #8b7047; }
 #message-input { display: block; width: 100%; min-height: 48px; max-height: 180px; resize: vertical; border: 0; outline: 0; background: transparent; color: var(--text); padding: 4px 2px; line-height: 1.8; unicode-bidi: plaintext; }

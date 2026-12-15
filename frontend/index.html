@@ -78,6 +78,17 @@
 
       <section class="composer-area" aria-label="كتابة الرسائل">
         <form id="composer" class="composer">
+          <fieldset class="mode-selector">
+            <legend class="visually-hidden">اختر وضع المحادثة</legend>
+            <label class="mode-option">
+              <input type="radio" name="chat-mode" value="general_chat" checked>
+              <span>محادثة عامة</span>
+            </label>
+            <label class="mode-option">
+              <input type="radio" name="chat-mode" value="document_qa">
+              <span>سؤال من المستندات</span>
+            </label>
+          </fieldset>
           <label class="visually-hidden" for="message-input">نص الرسالة</label>
           <textarea id="message-input" rows="1" maxlength="4000"
                     placeholder="اكتب رسالتك هنا..." required></textarea>
