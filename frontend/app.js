@@ -140,6 +140,16 @@
       modeLabel.className = "message-mode";
       modeLabel.textContent = "إجابة من المستندات";
       article.appendChild(modeLabel);
+
+      if (options.status === "insufficient_evidence") {
+        article.classList.add("insufficient-evidence");
+        const statusLabel = document.createElement("div");
+        statusLabel.className = "message-status insufficient-evidence-status";
+        statusLabel.setAttribute("role", "status");
+        statusLabel.setAttribute("aria-live", "polite");
+        statusLabel.textContent = "الأدلة غير كافية";
+        article.appendChild(statusLabel);
+      }
     }
 
     const body = document.createElement("div");
@@ -150,6 +160,47 @@
       renderMessageContent(body, content);
     }
     article.appendChild(body);
+
+    if (
+      role === "assistant" &&
+      Array.isArray(options.citations) &&
+      options.citations.length > 0
+    ) {
+      const citationSection = document.createElement("section");
+      citationSection.className = "message-citations";
+      citationSection.setAttribute("aria-label", "المصادر المستخدمة");
+
+      const citationHeading = document.createElement("h3");
+      citationHeading.textContent = "المصادر";
+      citationSection.appendChild(citationHeading);
+
+      const citationList = document.createElement("ul");
+      for (const citation of options.citations) {
+        const item = document.createElement("li");
+
+        const evidenceId = document.createElement("strong");
+        evidenceId.className = "citation-evidence";
+        evidenceId.textContent = citation.evidence_id || "Evidence";
+        item.appendChild(evidenceId);
+
+        const fileName = document.createElement("span");
+        fileName.className = "citation-file";
+        fileName.textContent = citation.file_name || "";
+        item.appendChild(fileName);
+
+        const sectionPath = document.createElement("span");
+        sectionPath.className = "citation-section";
+        sectionPath.textContent = Array.isArray(citation.section_path)
+          ? citation.section_path.join(" › ")
+          : "";
+        item.appendChild(sectionPath);
+
+        citationList.appendChild(item);
+      }
+
+      citationSection.appendChild(citationList);
+      article.appendChild(citationSection);
+    }
 
     if (options.pending) {
       body.classList.add("pending");
@@ -278,7 +329,8 @@
                 data.continuation_available === true &&
                 message === data.messages[data.messages.length - 1],
               mode: message.mode,
-              status: message.status
+              status: message.status,
+              citations: message.citations
             }
           );
         }
@@ -403,7 +455,8 @@
         addMessage("assistant", data.content || "", {
           continuationAvailable: data.continuation_available === true,
           mode: data.mode,
-          status: data.status
+          status: data.status,
+          citations: data.citations
         });
         setConnection(true, "\u062c\u0627\u0647\u0632");
       } else {

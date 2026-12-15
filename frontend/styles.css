@@ -80,6 +80,61 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
 .message.assistant { align-self: stretch; max-width: 100%; }
 .message-role { font-size: 11px; color: var(--gold); }
 .message.user .message-role { color: #b7b8c0; }
+.message-citations {
+  width: fit-content;
+  max-width: min(100%, 760px);
+  margin-top: 4px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel-soft);
+}
+
+.message-citations h3 {
+  margin: 0 0 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+
+.message-citations ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message-citations li {
+  display: grid;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  font-size: 12px;
+}
+
+.citation-evidence {
+  color: var(--gold);
+}
+
+.citation-file {
+  color: var(--text);
+}
+
+.citation-section {
+  color: var(--muted);
+}
+.message-status {
+  align-self: flex-start;
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.insufficient-evidence-status {
+  border-color: var(--danger);
+  color: var(--danger);
+  background: #241b20;
+}
 .message-mode {
   align-self: flex-start;
   padding: 3px 9px;
