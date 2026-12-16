@@ -1,5 +1,7 @@
 """Semantic retrieval service."""
 
+import json
+
 import numpy as np
 
 from app.embeddings.config import EmbeddingConfig
@@ -41,9 +43,7 @@ class RetrievalService:
         normalized_query = query.strip()
 
         if not normalized_query:
-            raise InvalidQueryError(
-                "Query must not be empty or whitespace-only."
-            )
+            raise InvalidQueryError("Query must not be empty or whitespace-only.")
 
         return normalized_query
 
@@ -55,9 +55,7 @@ class RetrievalService:
             raise InvalidQueryError("top_k must be an integer.")
 
         if not 1 <= top_k <= cls.MAX_TOP_K:
-            raise InvalidQueryError(
-                f"top_k must be between 1 and {cls.MAX_TOP_K}."
-            )
+            raise InvalidQueryError(f"top_k must be between 1 and {cls.MAX_TOP_K}.")
 
         return top_k
 
@@ -73,38 +71,24 @@ class RetrievalService:
             embedding = self.encoder.encode_text(prepared_query)
 
             if not isinstance(embedding, np.ndarray):
-                raise QueryEmbeddingError(
-                    "Query embedding must be a NumPy array."
-                )
+                raise QueryEmbeddingError("Query embedding must be a NumPy array.")
 
-            if embedding.shape != (
-                self.embedding_config.embedding_dimension,
-            ):
-                raise QueryEmbeddingError(
-                    "Query embedding has an invalid dimension."
-                )
+            if embedding.shape != (self.embedding_config.embedding_dimension,):
+                raise QueryEmbeddingError("Query embedding has an invalid dimension.")
 
             if embedding.dtype != np.float32:
-                raise QueryEmbeddingError(
-                    "Query embedding must use float32."
-                )
+                raise QueryEmbeddingError("Query embedding must use float32.")
 
             if not np.isfinite(embedding).all():
-                raise QueryEmbeddingError(
-                    "Query embedding contains non-finite values."
-                )
+                raise QueryEmbeddingError("Query embedding contains non-finite values.")
 
             norm = np.linalg.norm(embedding)
 
             if norm == 0:
-                raise QueryEmbeddingError(
-                    "Query embedding must not be a zero vector."
-                )
+                raise QueryEmbeddingError("Query embedding must not be a zero vector.")
 
             if not np.isclose(norm, 1.0, atol=1e-5):
-                raise QueryEmbeddingError(
-                    "Query embedding must be L2-normalized."
-                )
+                raise QueryEmbeddingError("Query embedding must be L2-normalized.")
 
             return embedding
 
@@ -152,15 +136,11 @@ class RetrievalService:
         )
 
         if not isinstance(response, dict):
-            raise RetrievalResponseError(
-                "ChromaDB response must be a dictionary."
-            )
+            raise RetrievalResponseError("ChromaDB response must be a dictionary.")
 
         for field in required_fields:
             if field not in response:
-                raise RetrievalResponseError(
-                    f"ChromaDB response is missing '{field}'."
-                )
+                raise RetrievalResponseError(f"ChromaDB response is missing '{field}'.")
 
         results_by_field = {}
 
@@ -236,6 +216,38 @@ class RetrievalService:
                 raise RetrievalResponseError(
                     f"Invalid distance at result index {index}."
                 )
+
+            # ChromaDB metadata values are scalar, so section_path is stored
+            # as JSON text. Decode and validate it when present.
+            metadata = dict(metadata)
+
+            if "section_path" in metadata:
+                raw_section_path = metadata["section_path"]
+
+                if not isinstance(raw_section_path, str):
+                    raise RetrievalResponseError(
+                        f"Invalid section_path at result index {index}."
+                    )
+
+                try:
+                    section_path = json.loads(raw_section_path)
+                except json.JSONDecodeError as error:
+                    raise RetrievalResponseError(
+                        f"Invalid section_path JSON at result index {index}."
+                    ) from error
+
+                if (
+                    not isinstance(section_path, list)
+                    or not section_path
+                    or not all(
+                        isinstance(part, str) and part.strip() for part in section_path
+                    )
+                ):
+                    raise RetrievalResponseError(
+                        f"Invalid section_path structure at result index {index}."
+                    )
+
+                metadata["section_path"] = section_path
 
             mapped_results.append(
                 RetrievalResult(
