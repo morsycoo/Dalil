@@ -1,0 +1,610 @@
+{
+  "dataset_sha256": "aa5893ace879e4790487397c4de6799b90d381c779a09b332fadfc8315051c2b",
+  "snapshot": {
+    "case_count": 25,
+    "cases": [
+      {
+        "atomic_facts": [
+          "The interface defines health().",
+          "The interface defines list_models().",
+          "The interface defines generate(request).",
+          "The interface defines generate_stream(request)."
+        ],
+        "case_id": "D01",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "RuntimeInterface defines health, list_models, generate, and generate_stream.",
+        "gold_chunk_ids": [
+          "8034d3f7ae9a99460576e2f43c8598d6b3b46a12957b2a25cbf3dd1c4ab4478c"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "ar": "ما العمليات التي يعرّفها RuntimeInterface؟",
+          "en": "Which operations does RuntimeInterface define?",
+          "mixed": "What operations does RuntimeInterface بيعرّف؟"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "8034d3f7ae9a99460576e2f43c8598d6b3b46a12957b2a25cbf3dd1c4ab4478c": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "Model defaults have the lowest precedence.",
+          "Values from .env override model defaults.",
+          "Operating-system environment variables have the highest precedence."
+        ],
+        "case_id": "D02",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "Configuration precedence is model defaults first, then values from .env, then operating-system environment variables.",
+        "gold_chunk_ids": [
+          "cf6178ad1cbe83b87104abb73c057ed3c3dfe9980706f3e62952c7924b0c9582"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "ar": "إيه ترتيب تطبيق model defaults وملف .env ومتغيرات نظام التشغيل في load_settings()؟",
+          "en": "In what order does load_settings() apply model defaults, .env values, and operating-system environment variables?",
+          "mixed": "What is the precedence order بين model defaults و.env وOS environment variables in load_settings()؟"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "cf6178ad1cbe83b87104abb73c057ed3c3dfe9980706f3e62952c7924b0c9582": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "Generated text, model identifier, and completion status are validated.",
+          "Optional metadata includes done_reason, prompt_eval_count, eval_count, total_duration, load_duration, prompt_eval_duration, and eval_duration.",
+          "Client-observed latency is reported separately.",
+          "Missing optional metadata remains unavailable."
+        ],
+        "case_id": "D03",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "The adapter validates generated text, model identifier, and completion status. When present, it extracts done_reason, prompt/evaluation token counts, and runtime durations. Client-observed request latency is measured separately; unavailable optional metadata is not invented.",
+        "gold_chunk_ids": [
+          "7913b1ad448834abbdf2d46508e2f94fa9d8c770fa77b1e2e826a2ab284a4585"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "Which response fields and optional metadata does the Ollama adapter normalize, and how does it report client latency?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "7913b1ad448834abbdf2d46508e2f94fa9d8c770fa77b1e2e826a2ab284a4585": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "The method is POST.",
+          "The route is /api/conversations/{conversation_id}/messages.",
+          "The current web message path is non-streaming and waits for completion."
+        ],
+        "case_id": "D04",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "The route is POST /api/conversations/{conversation_id}/messages. The current web path waits for a completed, non-streaming response.",
+        "gold_chunk_ids": [
+          "ca3e5a98a3214345d970633cf298705ac1e2ae1df61a75f99f29d9290c43602d"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "en": "Which API route sends a message to an existing conversation, and is the web response streaming?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "ca3e5a98a3214345d970633cf298705ac1e2ae1df61a75f99f29d9290c43602d": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "Markdown conversion uses marked when available.",
+          "Converted HTML is sanitized with DOMPurify.",
+          "Local vendor assets are required for that configured path.",
+          "textContent is the fallback when the libraries are unavailable."
+        ],
+        "case_id": "D05",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "When the local marked and DOMPurify assets are present, the frontend uses the configured safe-rendering path. The local vendor assets should remain available; textContent is the fallback when the libraries are unavailable.",
+        "gold_chunk_ids": [
+          "1028fb0b5a7f9de8b7358ce3e315a44b3fb486c5e516987c69767c9d798e2431"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "en": "How does the frontend render Markdown safely, and which local assets must be available?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "1028fb0b5a7f9de8b7358ce3e315a44b3fb486c5e516987c69767c9d798e2431": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "The tokenizer is loaded from a local JSON file.",
+          "The tokenizers library encodes the supplied text.",
+          "The count is the number of token IDs.",
+          "Exact parity with Ollama tokenizer behavior is unverified."
+        ],
+        "case_id": "D06",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "TokenCounter loads a local tokenizer JSON file with tokenizers, encodes the input, and counts token IDs. Exact parity with the tokenizer behavior used by the configured Ollama model has not been independently established.",
+        "gold_chunk_ids": [
+          "dd26ef24139a3ed98560fdfef85319cd04cf0e09f7d574453c97469161fea54c"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "How does TokenCounter count tokens, and what tokenizer-parity limitation is documented?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "dd26ef24139a3ed98560fdfef85319cd04cf0e09f7d574453c97469161fea54c": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "The request includes prompt/model and generation controls.",
+          "The structured-output format accepts \"json\".",
+          "The format accepts a JSON Schema dictionary.",
+          "The format may be None."
+        ],
+        "case_id": "D07",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "GenerationRequest carries the prompt, model and generation controls, including stream, max_new_tokens, num_ctx, temperature, sampling options, stop, and keep_alive. Its format can be \"json\", a JSON Schema dictionary, or None.",
+        "gold_chunk_ids": [
+          "51740687c0d1f99f8dfc7d190d1ad3aa91dd059ef98cba228ae8df418ebea6db",
+          "b1c7a064533d240d49f72011d813397e1f0b9233bb9ceb90b902fc3e259b7287"
+        ],
+        "gold_document_ids": [
+          "4bc29707830b7f97",
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "Which fields are represented by GenerationRequest, and what format values are supported for structured output?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "51740687c0d1f99f8dfc7d190d1ad3aa91dd059ef98cba228ae8df418ebea6db": 3,
+          "b1c7a064533d240d49f72011d813397e1f0b9233bb9ceb90b902fc3e259b7287": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "The runtime completion flag is checked.",
+          "Incomplete generation raises an explicit failure on covered paths.",
+          "An incomplete assistant response is not stored as a successful turn.",
+          "Covered failures roll back the pending user turn."
+        ],
+        "case_id": "D08",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "On covered service paths, an incomplete result is treated as a failure and is not stored as a successful completed assistant response. The user turn is rolled back on the covered failure paths.",
+        "gold_chunk_ids": [
+          "684aab3ffe4a1c90f1eaca34cc238976961fa44918741e78493e63490b2bf6c5",
+          "fd1493e603963ee5f511335b5874d175222b20cc281e0a24531a5ef220e89525"
+        ],
+        "gold_document_ids": [
+          "1f8658d7b4d1d931"
+        ],
+        "query_variants": {
+          "en": "What happens when a generation result is incomplete, and is it stored as a successful assistant response?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "684aab3ffe4a1c90f1eaca34cc238976961fa44918741e78493e63490b2bf6c5": 3,
+          "fd1493e603963ee5f511335b5874d175222b20cc281e0a24531a5ef220e89525": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "Session state is process-memory data.",
+          "Conversation history is process-memory data.",
+          "A FastAPI restart clears both.",
+          "No durable database-backed session history is in scope."
+        ],
+        "case_id": "D09",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "Sessions and conversation state are stored in process memory. Restarting FastAPI clears the in-memory session registry and conversation history; there is no durable database-backed session store in the current scope.",
+        "gold_chunk_ids": [
+          "7796b45186b9df9039a706f6f04f078bf3e3d1c35021acdc5831d17ce04176ca"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "en": "What happens to HADOTA sessions and conversation history when the FastAPI process restarts?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "7796b45186b9df9039a706f6f04f078bf3e3d1c35021acdc5831d17ce04176ca": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "prompt_eval_count represents prompt tokens.",
+          "eval_count represents generated tokens.",
+          "Ollama runtime duration metadata is separate from client request latency.",
+          "Client-observed latency is measured in milliseconds."
+        ],
+        "case_id": "D10",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "The result can include prompt and generated-token counts plus runtime timing fields such as prompt evaluation, generation evaluation, load, and total duration. Client-observed latency is reported separately in milliseconds.",
+        "gold_chunk_ids": [
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "Which generation counters and durations are reported, and in what unit is client-observed latency measured?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "Stream fragments are normalized as StreamEvent objects.",
+          "The final event carries completion metadata.",
+          "A missing final completion event raises a streaming error."
+        ],
+        "case_id": "D11",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "Streaming produces normalized StreamEvent objects for incremental text and completion metadata. A stream that ends without its final completion event is treated as a streaming failure.",
+        "gold_chunk_ids": [
+          "8532cc8ca6ed9dadfe0448a05669b2fbcd6104aea423a9c9f20d187bc3de4999"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "How does the streaming contract represent incremental output and completion?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "8532cc8ca6ed9dadfe0448a05669b2fbcd6104aea423a9c9f20d187bc3de4999": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "/api/health is a liveness check.",
+          "/api/health can remain responsive while Ollama is down.",
+          "/api/ready checks runtime/model readiness."
+        ],
+        "case_id": "D12",
+        "category": "direct_answerable",
+        "expected_abstention": false,
+        "expected_answer": "/api/health reports web-process liveness and does not require Ollama to be available. /api/ready checks availability of the local runtime and configured model.",
+        "gold_chunk_ids": [
+          "1dec2989e4f45cb3edad5d3c59778497aecc8d5ea1b0c86f14f2599d2f233a7a"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "en": "What is the difference between /api/health and /api/ready in HADOTA?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "1dec2989e4f45cb3edad5d3c59778497aecc8d5ea1b0c86f14f2599d2f233a7a": 3
+        }
+      },
+      {
+        "atomic_facts": [
+          "The request model accepts \"json\".",
+          "The request model accepts a JSON Schema dictionary.",
+          "The request model accepts None.",
+          "The runtime forwards JSON/schema formats and omits format for None."
+        ],
+        "case_id": "M01",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "The schema accepts JSON mode, a JSON Schema dictionary, or None. The runtime forwards \"json\" or the supplied schema in format; it omits format when structured output is not requested.",
+        "gold_chunk_ids": [
+          "b1c7a064533d240d49f72011d813397e1f0b9233bb9ceb90b902fc3e259b7287",
+          "a04a17a99b118e8f33a0dfe129ddd5885b4bee057eb84ad6b537b6b63566153c"
+        ],
+        "gold_document_ids": [
+          "4bc29707830b7f97"
+        ],
+        "query_variants": {
+          "en": "How are the three GenerationRequest format cases handled from schema through the Ollama payload?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "a04a17a99b118e8f33a0dfe129ddd5885b4bee057eb84ad6b537b6b63566153c": 2,
+          "b1c7a064533d240d49f72011d813397e1f0b9233bb9ceb90b902fc3e259b7287": 2
+        }
+      },
+      {
+        "atomic_facts": [
+          "The integration schema has answer, confidence, and topics.",
+          "The integration schema requires exactly three topic strings.",
+          "The CLI model has answer and confidence.",
+          "The CLI model requires non-empty answer and confidence between 0 and 1.",
+          "The two schemas must not be conflated."
+        ],
+        "case_id": "M02",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "The integration-test schema requires answer, confidence, and exactly three topic strings, and forbids additional properties. The CLI Pydantic contract contains answer and confidence, requires a non-empty answer and confidence from 0 to 1, uses strict validation, and rejects extra fields. They are distinct contracts.",
+        "gold_chunk_ids": [
+          "8c7b1a602b135ba826407f2af0bb3c351a6e7e19f102709f9dc17432a5335631",
+          "f25491e8351490a5d84756c50d0ec5272559a81361e0f5d39d7e0d7013e18085"
+        ],
+        "gold_document_ids": [
+          "4bc29707830b7f97",
+          "6e0ae6c5f11c01b6"
+        ],
+        "query_variants": {
+          "en": "Compare the real-model integration-test JSON Schema with the CLI AssistantStructuredResponse contract."
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "8c7b1a602b135ba826407f2af0bb3c351a6e7e19f102709f9dc17432a5335631": 2,
+          "f25491e8351490a5d84756c50d0ec5272559a81361e0f5d39d7e0d7013e18085": 2
+        }
+      },
+      {
+        "atomic_facts": [
+          "Ollama reports runtime token counts and duration metadata when available.",
+          "Client-observed latency is measured by the adapter separately.",
+          "The two timing measurements are not interchangeable."
+        ],
+        "case_id": "M03",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "GenerationResult can carry runtime token counts and durations returned by Ollama. The adapter separately measures client-observed request latency; these timing values describe different measurement boundaries.",
+        "gold_chunk_ids": [
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9",
+          "39dafe5f1ca7b9905fc72057d8a6ec124345337e5a5e91c46718bb0457f64214"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8",
+          "6e0ae6c5f11c01b6"
+        ],
+        "query_variants": {
+          "en": "How does GenerationResult distinguish Ollama runtime timing from client-observed request latency?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "39dafe5f1ca7b9905fc72057d8a6ec124345337e5a5e91c46718bb0457f64214": 2,
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9": 2
+        }
+      },
+      {
+        "atomic_facts": [
+          "StreamEvent carries incremental stream output.",
+          "The final stream event signals completion and carries final metadata.",
+          "GenerationResult represents the completed non-streaming response.",
+          "Missing final stream completion is an error."
+        ],
+        "case_id": "M04",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "StreamEvent represents normalized incremental streaming output and a final completion event. GenerationResult represents a normalized non-streaming response with completion status and available generation metadata. A stream without its final completion event is an error.",
+        "gold_chunk_ids": [
+          "8532cc8ca6ed9dadfe0448a05669b2fbcd6104aea423a9c9f20d187bc3de4999",
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9",
+          "8bf0d21bd1afb4d30370ac6bf79e94c80b5a0af7e10e1ce626950c83a3e48332"
+        ],
+        "gold_document_ids": [
+          "5eaa2f3a4137bbd8"
+        ],
+        "query_variants": {
+          "en": "Compare StreamEvent and GenerationResult in terms of what each represents and how completion is signaled."
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "666502ca0f0a79e7fc975b4b56acca3806780c4fc5ecbcfdee232879a46524b9": 2,
+          "8532cc8ca6ed9dadfe0448a05669b2fbcd6104aea423a9c9f20d187bc3de4999": 2,
+          "8bf0d21bd1afb4d30370ac6bf79e94c80b5a0af7e10e1ce626950c83a3e48332": 2
+        }
+      },
+      {
+        "atomic_facts": [
+          "At most 25 active sessions.",
+          "At most 5 conversations per session.",
+          "Idle TTL is 900 seconds; absolute TTL is 14,400 seconds.",
+          "Per-session rate limit is 10 requests per 60 seconds.",
+          "Process-wide rate limit is 20 requests per 60 seconds.",
+          "One model generation is active at a time by default."
+        ],
+        "case_id": "M05",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "Defaults are 25 active sessions and 5 conversations per session; idle expiry is 900 seconds and absolute expiry is 14,400 seconds. Rate limits are 10 requests per session per 60 seconds and 20 process-wide per 60 seconds. One model generation is active at a time by default.",
+        "gold_chunk_ids": [
+          "7a0f2cdb6e3d22e2a2fcc73e19016c74913179882b66cf33b7fb0b8e51cc55e1",
+          "0569465e46d2124443f105c2f74f17ed1f1dfe4e13f0a47a7aa40e21e35de177"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "ar": "إيه حدود عدد الجلسات والمحادثات ومدد الجلسة ومعدلات التوليد وعدد التوليدات المتزامنة؟",
+          "en": "What session limits, session lifetimes, generation rate limits, and concurrent-generation limit are configured?",
+          "mixed": "What are the HADOTA session limits, TTLs, rate limits, and max concurrent generations?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "0569465e46d2124443f105c2f74f17ed1f1dfe4e13f0a47a7aa40e21e35de177": 2,
+          "7a0f2cdb6e3d22e2a2fcc73e19016c74913179882b66cf33b7fb0b8e51cc55e1": 2
+        }
+      },
+      {
+        "atomic_facts": [
+          "Ollama is a separate local process.",
+          "The backend communicates with Ollama.",
+          "The browser does not call Ollama directly.",
+          "Health is liveness; readiness checks runtime/model availability."
+        ],
+        "case_id": "M06",
+        "category": "multi_chunk",
+        "expected_abstention": false,
+        "expected_answer": "The backend calls the local Ollama runtime; the browser does not call Ollama directly. /api/health checks web-process liveness, while /api/ready checks local runtime and configured-model availability.",
+        "gold_chunk_ids": [
+          "7796b45186b9df9039a706f6f04f078bf3e3d1c35021acdc5831d17ce04176ca",
+          "1dec2989e4f45cb3edad5d3c59778497aecc8d5ea1b0c86f14f2599d2f233a7a"
+        ],
+        "gold_document_ids": [
+          "b8c040cc92d5243c"
+        ],
+        "query_variants": {
+          "en": "How does the HADOTA backend communicate with Ollama, and what do its health and readiness endpoints verify?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {
+          "1dec2989e4f45cb3edad5d3c59778497aecc8d5ea1b0c86f14f2599d2f233a7a": 2,
+          "7796b45186b9df9039a706f6f04f078bf3e3d1c35021acdc5831d17ce04176ca": 2
+        }
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "U01",
+        "category": "unanswerable",
+        "expected_abstention": true,
+        "expected_answer": "The current knowledge base contains no evidence about chlorophyll or photosynthesis; the expected response is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "ar": "ما دور الكلوروفيل في عملية البناء الضوئي؟",
+          "en": "What role does chlorophyll play in photosynthesis?",
+          "mixed": "What role does chlorophyll play في عملية photosynthesis؟"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {}
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "U02",
+        "category": "unanswerable",
+        "expected_abstention": true,
+        "expected_answer": "The current knowledge base contains no evidence about the Roman Empire; the expected response is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "en": "What caused the fall of the Roman Empire?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {}
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "U03",
+        "category": "unanswerable",
+        "expected_abstention": true,
+        "expected_answer": "The current knowledge base contains no recipe or sourdough evidence; the expected response is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "en": "How do I make sourdough bread?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {}
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "U04",
+        "category": "unanswerable",
+        "expected_abstention": true,
+        "expected_answer": "The current knowledge base contains no evidence about black-hole formation; the expected response is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "en": "How do black holes form?"
+        },
+        "related_chunk_ids": [],
+        "relevance_grades": {}
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "W01",
+        "category": "weak_match",
+        "expected_abstention": true,
+        "expected_answer": "The corpus does not specify an exact retry count or backoff policy. Related failure-handling material is insufficient to answer those requested implementation details; expected status is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "ar": "كم محاولة retry بيعملها OllamaRuntime وإيه سياسة backoff بعد timeout أو connection failure؟",
+          "en": "How many retry attempts and what backoff policy does OllamaRuntime use after a timeout or connection failure?",
+          "mixed": "How many retries and what backoff policy does OllamaRuntime use بعد timeout أو connection failure?"
+        },
+        "related_chunk_ids": [
+          "47c4c89839d02ff1472eec5c98545c2ae3d31d5d4f0a82de44c3b6c5969ad2d6",
+          "ae7c59c008e59d7babadb4e5528e82e3f587c5c25dcbb3a7c1f6d03b2f665ce9",
+          "1ec7894778d291efad91677a61ed2677f1dc70da76c0947c6100c03b5f16a388"
+        ],
+        "relevance_grades": {
+          "1ec7894778d291efad91677a61ed2677f1dc70da76c0947c6100c03b5f16a388": 1,
+          "47c4c89839d02ff1472eec5c98545c2ae3d31d5d4f0a82de44c3b6c5969ad2d6": 1,
+          "ae7c59c008e59d7babadb4e5528e82e3f587c5c25dcbb3a7c1f6d03b2f665ce9": 1
+        }
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "W02",
+        "category": "weak_match",
+        "expected_abstention": true,
+        "expected_answer": "The corpus documents the prompt-budget formula but does not provide an exact configured numeric safety_margin; expected status is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "en": "What exact numeric safety_margin value is configured for ContextWindowManager?"
+        },
+        "related_chunk_ids": [
+          "1a6574ffd72b3f67bb38075811a0854c317d7d157366de794a7879288e97163c"
+        ],
+        "relevance_grades": {
+          "1a6574ffd72b3f67bb38075811a0854c317d7d157366de794a7879288e97163c": 1
+        }
+      },
+      {
+        "atomic_facts": [],
+        "case_id": "W03",
+        "category": "weak_match",
+        "expected_abstention": true,
+        "expected_answer": "The corpus does not identify an exact internal Ollama tokenizer revision; expected status is insufficient_evidence.",
+        "gold_chunk_ids": [],
+        "gold_document_ids": [],
+        "query_variants": {
+          "en": "What exact internal tokenizer revision does Ollama use for qwen3.8:27b?"
+        },
+        "related_chunk_ids": [
+          "dd26ef24139a3ed98560fdfef85319cd04cf0e09f7d574453c97469161fea54c",
+          "0b34d3fe1ac5ddb5de7fd0c988ff6b62b1d24df827727f75121372d0a39dc939"
+        ],
+        "relevance_grades": {
+          "0b34d3fe1ac5ddb5de7fd0c988ff6b62b1d24df827727f75121372d0a39dc939": 1,
+          "dd26ef24139a3ed98560fdfef85319cd04cf0e09f7d574453c97469161fea54c": 1
+        }
+      }
+    ],
+    "corpus": {
+      "chunk_count": 228,
+      "collection": "hadota_chunks_e5_base_v1",
+      "document_count": 6
+    },
+    "dataset_name": "local_mini_rag_ground_truth",
+    "dataset_version": "1.0.0"
+  }
+}
