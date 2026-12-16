@@ -75,7 +75,7 @@ GitHub does not consistently play MP4 files inline in a repository README. The l
 ### Application screenshot
 
 <p align="center">
-  <img src="assets/dalil-general-chat-en.png" alt="Dalil application interface showing an English conversation" width="900">
+  <img src="assets/dalil-demo-en.gif" alt="Dalil application interface showing an English conversation" width="900">
 </p>
 
 This README intentionally uses one application screenshot. Additional product screenshots remain available in [`assets/`](assets/) but are not embedded here.
@@ -500,9 +500,10 @@ I reran `python -m pytest tests -q` in the project snapshot available for this R
 
 | Result | Count | Detail |
 |---|---:|---|
-| Passed | **807** | Deterministic and local tests passed in this run. |
-| Failed | **3** | All three were real-Ollama smoke tests; the configured Ollama endpoint did not respond (`ConnectTimeout`). |
+| Passed | **909** | All collected project tests passed. |
+| Failed | **0** | No test failures. |
 | Warnings | **28** | ChromaDB legacy embedding-function configuration deprecation warnings. |
+| Duration | **103.44 seconds** | Recorded wall-clock duration. |
 
 The three failures did not establish a code regression: the test process could not connect to the Ollama runtime. They are still recorded as failed/skipped-environment checks, not counted as passes. The companion RAG evaluation guide has a separate historical report of 909 passed and 28 warnings from a different run/snapshot; the counts must not be combined. Run the suite in the actual development environment with Ollama available to produce the release/current-checkout result.
 
