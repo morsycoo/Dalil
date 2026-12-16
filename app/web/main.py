@@ -24,6 +24,7 @@ from app.cli import (
     create_grounded_answer_service_with_runtime,
 )
 from app.config import load_settings, validate_public_mode_settings
+from app.rag.exceptions import RagGenerationError
 from app.runtime.exceptions import RuntimeErrorBase
 from app.runtime.ollama_runtime import OllamaRuntime
 from app.web.schemas import (
@@ -814,7 +815,7 @@ def create_app(
                     response_fields["citations"] = list(grounded_result.citations)
 
                 return MessageResponse(**response_fields)
-        except RuntimeErrorBase:
+        except (RuntimeErrorBase, RagGenerationError):
             return public_error(
                 503,
                 "The assistant is temporarily unavailable.",
