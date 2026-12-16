@@ -1,447 +1,299 @@
-<div align="center">
+# Dalil — Local Knowledge Assistant
 
-# Local Mini RAG Document QA System
+**Ask your documents. Get grounded answers. Follow every answer back to its source.**
 
-### From Document Ingestion to Grounded Answer Generation
+Dalil is a local-first knowledge assistant with two distinct experiences: **General Chat** for open-ended conversation and **Document QA** for answers grounded in a collection of local documents. In Document QA, Dalil retrieves relevant passages, uses them as evidence, and presents source references. When the indexed evidence is not enough, it can say so instead of inventing a document-based answer.
 
-**A local-first Retrieval-Augmented Generation system built with Python, multilingual embeddings, ChromaDB, and Ollama.**
+The web interface runs locally and is integrated with the existing HADOTA chat application. **Dalil** is the product and assistant name; **HADOTA** is the host application's historical name.
 
-</div>
+## See Dalil in action
 
----
+### 60-second product walkthrough
 
-## Overview
+[![Watch the Dalil demo](assets/dalil-general-chat-en.png)](assets/dalil-demo-en.mp4)
 
-The **Local Mini RAG Document QA System** is a local-first application pipeline that turns a collection of documents into a searchable knowledge base and uses a local language model to answer questions from retrieved evidence.
+Open the [English demo video](assets/dalil-demo-en.mp4) to see a short General Chat and Document QA session.
 
-The project is developed as six connected sections. Each section adds a validated capability to the same pipeline:
+### Screenshots
 
-1. Document loading and text extraction.
-2. Structure-aware text chunking.
-3. Multilingual embeddings and persistent vector storage.
-4. Semantic retrieval and ranked search.
-5. Grounded answer generation and source attribution.
-6. RAG evaluation and integration into HADOTA.
+| Welcome | General Chat | General Chat in English |
+|---|---|---|
+| ![Dalil welcome screen](assets/dalil-welcome.png) | ![Dalil General Chat](assets/dalil-general-chat.png) | ![Dalil English General Chat](assets/dalil-general-chat-en.png) |
 
-**Current status:** Sections 1–5 have been implemented and recorded. Section 6 is the remaining stage: broader evaluation and integration into the HADOTA browser application.
+| Document QA with citations | Document QA when evidence is insufficient |
+|---|---|
+| ![Dalil answer with document citations](assets/dalil-document-qa-citations-en.png) | ![Dalil abstaining when evidence is insufficient](assets/dalil-document-qa-abstention-en.png) |
 
-The implementation is local-first. The inspected workflow uses a local ChromaDB collection and Ollama runtime; it does not depend on a hosted vector database or cloud inference service.
+Additional Arabic screenshots are available as [`dalil-document-qa-citations.png`](assets/dalil-document-qa-citations.png) and [`dalil-document-qa-abstention.png`](assets/dalil-document-qa-abstention.png).
+
+## What Dalil does
+
+- **Chats locally:** General Chat sends requests to the configured local Ollama runtime.
+- **Answers from your corpus:** Document QA retrieves passages from the local indexed collection and supplies them as evidence for answer generation.
+- **Shows sources:** supported Document QA responses can include evidence labels, source filenames, and section paths.
+- **Acknowledges gaps:** when the available passages do not support an answer, Document QA can return an `insufficient_evidence` result.
+- **Keeps modes distinct:** General Chat and Document QA use separate answer paths, so document citations appear with document-grounded answers rather than ordinary chat.
+- **Keeps conversations temporary:** the web application uses anonymous, in-memory sessions; it does not provide account registration or durable cloud conversation storage.
+
+## How the RAG pipeline works
+
+```text
+Local source documents
+        ↓
+Discovery and text extraction
+        ↓
+Validated document and page records
+        ↓
+Structure-aware text chunks with provenance
+        ↓
+Multilingual E5 passage embeddings
+        ↓
+Persistent ChromaDB vector collection
+        ↓
+Question → E5 query embedding → ranked evidence
+        ↓
+Evidence context → local model → validated answer and citations
+```
+
+1. **Ingest:** discover supported files and extract text while retaining document and page identity.
+2. **Chunk:** divide extracted text into passages suitable for embedding and retrieval, retaining useful source metadata.
+3. **Embed and index:** generate normalized vectors and store chunks, vectors, and metadata in ChromaDB.
+4. **Retrieve:** encode the question and search for semantically similar passages.
+5. **Ground:** pass selected evidence to the local model and validate the answer status and citation references.
+6. **Evaluate:** measure retrieval on a frozen dataset and review selected answers, citations, abstention, and local performance.
+
+The stages can be explored in the six development notebooks in [`notebooks/`](notebooks/). See [README_notebooks.md](notebooks/README_notebooks.md) for a notebook-by-notebook guide and [README_knowledge_base.md](docs/README_knowledge_base.md) for the knowledge-base lifecycle.
 
 ## Architecture
 
+| Area | Responsibility |
+|---|---|
+| `app/ingestion/` | File discovery, TXT/Markdown/PDF extraction, validated records, hashing, deduplication, and JSONL persistence. |
+| `app/chunking/` | Markdown-aware chunking and source-preserving chunk records. |
+| `app/embeddings/` | Embedding configuration, local model loading, passage/query preparation, and vector encoding. |
+| `app/vector_store/` | Persistent ChromaDB client, metadata mapping, artifact validation, and batch indexing. |
+| `app/retrieval/` | Query encoding, semantic search, ranked results, and source metadata. |
+| `app/services/` | Conversation and generation orchestration. |
+| `app/runtime/` | Local Ollama runtime interface, request handling, streaming, and normalized errors. |
+| `app/web/` | FastAPI routes, anonymous sessions, conversation operations, and separate General Chat/Document QA dispatch. |
+| `frontend/` | Arabic/English chat interface, Markdown rendering, mode selection, citations, and conversation controls. |
+| `data/` | Processed corpus, evaluation data, and generated reports. Local vector-store data may be machine-specific. |
+| `docs/` | Detailed implementation and evaluation guides. |
+| `notebooks/` | Step-by-step experiments and pipeline development. |
+
+### Web request flow
+
 ```text
-Source Documents
-      |
-      v
-Document Ingestion & Text Extraction
-      |
-      v
-Document / Page Records
-      |
-      v
-Structure-Aware Text Chunking
-      |
-      v
-Chunk Records
-      |
-      v
-Multilingual E5 Embeddings
-      |
-      v
-Persistent ChromaDB Collection
-      |
-      v
-Semantic Retrieval
-      |
-      v
-Evidence Selection & Context Budgeting
-      |
-      v
-Grounded RAG Prompt
-      |
-      v
-Local Ollama Runtime
-      |
-      v
-Structured Answer Validation
-      |
-      v
-Evidence-ID Validation & Source Attribution
-      |
-      v
-Grounded Answer or Insufficient-Evidence Response
+Browser
+  ├── General Chat ──> Conversation service ──> Ollama runtime
+  └── Document QA ──> Retriever ──> Evidence/context builder
+                                      └──> Grounded generation
+                                           └──> Answer/citation validation
 ```
 
-## Implemented Sections
+The browser uses a non-streaming chat response path in the documented implementation. Runtime and service components also expose streaming capabilities, but that does not mean the browser chat itself streams tokens.
 
-### Section 1 — Document Loading & Text Extraction
+## Knowledge base and model configuration
 
-Implemented a document-ingestion pipeline for PDF, Markdown, and plain-text files.
+The documented embedding configuration uses:
 
-- Recursive discovery of supported source files with input checks.
-- Native text extraction from PDF, Markdown, and TXT.
-- Page-level records for PDFs and logical-page records for Markdown/TXT.
-- Pydantic validation for document, page, and ingestion-result records.
-- Deterministic document identifiers and SHA-256 source/content hashes.
-- Duplicate, unchanged, and updated-document detection.
-- JSONL persistence with atomic replacement and rollback handling.
-- CLI entry point and automated tests.
-
-**Scope boundary:** PDF processing uses native text extraction. OCR for scanned/image-only PDFs and complex layout reconstruction are not included.
-
-### Section 2 — Structure-Aware Text Chunking
-
-Implemented and compared two chunking strategies using the processed page records.
-
-- Fixed-window chunking as a baseline.
-- Recursive Markdown-aware chunking.
-- Structure handling for headings, paragraphs, lists, tables, fenced code blocks, and horizontal rules.
-- Preservation of source offsets, page numbers, document IDs, section paths, and chunking configuration metadata.
-- Validated `ChunkRecord` models.
-- Chunk persistence and reload validation.
-
-**Recorded corpus and comparison:**
-
-| Metric | Fixed-window | Recursive Markdown |
-|---|---:|---:|
-| Generated chunks | 119 | 228 |
-| Source coverage | 100.00% | 100.00% |
-| Structural preservation | 94.46% | 98.78% |
-| Integrity errors | 0 | 0 |
-| Median processing time | 0.000070 s | 0.011590 s |
-
-`recursive_markdown` was selected as the primary strategy based on the recorded corpus experiment. Fixed-window remains available as a baseline.
-
-### Section 3 — Embeddings & Persistent Vector Database
-
-Implemented the embedding-generation and persistent vector-storage layer.
-
-**Embedding configuration**
-
-| Parameter | Value |
+| Setting | Recorded value |
 |---|---|
-| Model | `intfloat/multilingual-e5-base` |
-| Pinned revision | `ea6fe3baa7f6bfe27fbc99fde19d01b3e2bca610` |
-| Embedding dimension | 768 |
-| Data type | `float32` |
-| L2 normalization | Enabled |
-| Passage prefix | `passage: ` |
+| Embedding model | `intfloat/multilingual-e5-base` |
+| Model revision | `ea6fe3baa7f6bfe27fbc99fde19d01b3e2bca610` |
+| Vector dimension | `768` |
+| Maximum sequence length | `512` tokens |
 | Query prefix | `query: ` |
-| Maximum sequence length | 512 tokens |
+| Passage prefix | `passage: ` |
+| Similarity metric | Cosine distance |
+| ChromaDB collection | `hadota_chunks_e5_base_v1` |
 
-**Recorded embedding results**
+The collection name retains an earlier host-project prefix; it does not change the product identity. The recorded original indexing baseline contains **228 chunks from 6 documents**. A later local-only Dalil identity record increased one development database to 229 records; it was not part of the original processed corpus and embedding artifacts. The baseline and that local database are separate snapshots.
 
-| Metric | Result |
-|---|---:|
-| Source chunks | 228 |
-| Generated embeddings | 228 |
-| Embedding matrix | `(228, 768)` |
-| Zero vectors | 0 |
-| Non-finite values | 0 |
-| Mean L2 norm | 1.0 |
-| Maximum complete passage input | 452 tokens |
-| Token-limit overflows | 0 |
+The documented ingestion supports `.txt`, `.md`, and native-text `.pdf` files. Scanned PDFs require OCR, which is not part of the documented extraction flow. Review the [ingestion guide](docs/README_01_Document_Loading_and_Text_Extraction.md), [chunking guide](docs/README_02_text_chunking.md), and [embedding/vector database guide](docs/README_03_embeddings_and_vector_database.md) for details.
 
-Embeddings and their manifest are stored under:
+## Requirements
 
-```text
-data/knowledge_base/processed/embeddings/
-├── embeddings.npz
-└── manifest.json
+- Windows, macOS, or Linux with a supported Python installation; recorded project work used Python 3.13.
+- A local Ollama installation with the configured chat model available. The example configuration uses `qwen3.8:27b`; change `MODEL_NAME` if your installed model has a different name.
+- Python packages from `requirements.txt` for the application, ingestion, embedding, and vector-store components.
+- For notebook work and development tools, install `requirements-dev.txt`.
+- Local disk space and memory for the embedding model, Ollama model, source documents, and vector database.
+
+The embedding model is configured for local files only. Make the required model files available locally before running ingestion, indexing, or retrieval that encodes text.
+
+## Installation and local setup
+
+Run these commands from the repository root in PowerShell:
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt
 ```
 
-**Vector database**
+For notebooks and development:
 
-- ChromaDB `PersistentClient`.
-- Collection: `hadota_chunks_e5_base_v1`.
-- Distance metric: cosine.
-- Embedding function: `None`; E5 vectors are generated by the project.
-- Persistence path: `data/knowledge_base/vector_store/chroma/`.
-
-**Integrity and indexing**
-
-- 228 chunks indexed with embeddings and metadata.
-- Collection reopened successfully through a new persistent client.
-- 228 stored IDs, with no missing or unexpected IDs.
-- Re-indexing left the collection at 228 records without adding duplicates.
-- Three records were sampled for content, metadata, and vector inspection.
-
-The recorded full project test run at the end of this implementation stage reported 727 passed, 0 failed, and 23 ChromaDB deprecation warnings. Code coverage was not measured.
-
-### Section 4 — Semantic Retrieval & Similarity Search
-
-Implemented semantic retrieval over the existing persistent collection.
-
-- Reused the pinned multilingual E5 model and the `query: ` prefix.
-- Added query-specific preparation without duplicating the prefix.
-- Extended the existing ChromaDB adapter to load an existing collection without creating one.
-- Added vector search using externally generated `query_embeddings`.
-- Added configurable Top-K retrieval.
-- Added validated `RetrievalResult` objects.
-- Preserved chunk IDs, document IDs, text, metadata, distances, and result ranking.
-- Added retrieval-specific exception handling and tests.
-- Tested English, Arabic, and mixed-language queries against the available corpus.
-
-The public retrieval interface is:
-
-```python
-RetrievalService.retrieve(
-    query: str,
-    top_k: int = 5,
-) -> list[RetrievalResult]
+```powershell
+python -m pip install -r requirements-dev.txt
 ```
 
-Each result contains:
+Copy the example settings file and edit it if your local Ollama host or model differs:
 
-```text
-RetrievalResult
-├── chunk_id
-├── document_id
-├── text
-├── metadata
-└── distance
+```powershell
+Copy-Item .env.example .env
 ```
 
-**Recorded validation:** 90 focused retrieval/Chroma adapter tests passed. The recorded full project suite reported 816 passed, 0 failed, and 28 warnings.
+Start Ollama and ensure the configured model is present. Then start the web application:
 
-**Real-corpus observations:** all five positive queries in the recorded sample retrieved their expected evidence at rank 1. An unrelated water-cycle query still returned nearest neighbors, even though none provided meaningful evidence.
-
-This exposed a no-match handling requirement for grounded generation. Cosine distance is retained as a retrieval distance; it is not treated as a probability or calibrated confidence score.
-
-### Section 5 — Grounded Answer Generation & Source Attribution
-
-Implemented a grounded answer-generation layer on top of the existing retrieval service.
-
-The workflow:
-
-1. Retrieves ranked chunks from the existing knowledge base.
-2. Converts retrieved chunks into request-scoped evidence items.
-3. Selects evidence within the configured token budget.
-4. Builds a prompt that instructs the model to answer from the supplied evidence.
-5. Sends a structured generation request through the existing runtime interface.
-6. Validates the generated answer.
-7. Checks that returned evidence IDs belong to the current request.
-8. Builds user-facing citations from trusted retrieval metadata.
-9. Returns either a cited answer or an `insufficient_evidence` response.
-
-**Answer contract**
-
-The `GroundedAnswer` model supports:
-
-- `answered`
-- `insufficient_evidence`
-
-An answered response must include a non-empty answer and at least one valid evidence ID. An insufficient-evidence response must have an empty evidence-ID list. Duplicate and malformed evidence IDs are rejected.
-
-**Citation handling**
-
-The model returns request-scoped evidence IDs such as `E1` and `E2`. The application resolves those IDs against the current request's retrieval results and builds citations using trusted metadata such as:
-
-- Source filename.
-- Section path.
-- Internal chunk/document identifiers retained for traceability.
-
-The model does not get to invent authoritative filenames or section locations. Citation structure and evidence membership are validated by the application.
-
-**Context budgeting and runtime**
-
-The implementation reuses the existing context-budget and runtime infrastructure.
-
-Recorded local generation configuration:
-
-| Parameter | Value |
-|---|---|
-| Runtime | Ollama |
-| Model | `qwen3.8:27b` |
-| Context window | 4096 |
-| Maximum new tokens | 512 |
-| Temperature | 0.0 |
-| Request timeout | 120 seconds |
-| Keep alive | `5m` |
-| Thinking | Disabled |
-
-A final-prompt check measured 330 tokens for one constructed test input, within that test's 3936-token prompt budget. This is an observed test case, not a general prompt-size guarantee.
-
-**Recorded test results**
-
-| Test suite | Result |
-|---|---:|
-| Grounded answer and citation models | 28 passed |
-| Context builder | 12 passed |
-| Prompt builder | 14 passed |
-| Generator | 6 passed |
-| RAG service | 7 passed |
-| Final focused RAG suite | 70 passed |
-| Full project suite | 886 passed, 28 warnings |
-
-The full project test suite completed with zero failures. The 28 warnings were ChromaDB deprecation warnings.
-
-**Controlled local-model experiments**
-
-Five real-corpus examples were executed using `qwen3.8:27b`:
-
-- An English technical question about mapping `max_new_tokens` to Ollama's `num_predict` option returned a cited answer.
-- A multi-part English question combined evidence from multiple chunks and cited multiple source sections.
-- An unrelated water-cycle question returned `insufficient_evidence` with no evidence IDs or citations.
-- An Arabic question received an Arabic answer supported by English-language evidence.
-- A mixed Arabic-English question returned an answer with traceable citations.
-
-All five recorded generation requests completed successfully. Observed client latencies ranged from approximately 11.7 to 32.1 seconds. These are individual observations, not a latency benchmark.
-
-**No-reindexing verification**
-
-An instrumented request recorded:
-
-```text
-Query text encoding calls:       1
-Document batch encoding calls:   0
-Vector query calls:              1
-get_or_create_collection calls:  0
-Collection count before:         228
-Collection count after:          228
-Generation completed:             True
+```powershell
+python -m uvicorn app.web.main:app --host 127.0.0.1 --port 8000
 ```
 
-The existing collection was reused. No document re-embedding, collection creation, or re-indexing was performed by the instrumented request.
+Open [http://127.0.0.1:8000](http://127.0.0.1:8000). The server binds to loopback by default so it is available on the local machine. Stop it with `Ctrl+C` in the server terminal.
 
-## Current Knowledge Base
+### Health checks
 
-The inspected knowledge base contains:
+In a second PowerShell window:
 
-| Property | Recorded value |
-|---|---:|
-| Source Markdown documents | 6 |
-| Processed chunks | 228 |
-| Embedding dimension | 768 |
-| ChromaDB records | 228 |
-| Embedding model | `intfloat/multilingual-e5-base` |
-| Vector distance | Cosine |
-
-The inspected source corpus contains English-language Markdown documents. Arabic and mixed-language queries were tested against English evidence; Arabic source-document coverage has not been established.
-
-## Technology Stack
-
-| Area | Technology |
-|---|---|
-| Language | Python 3.13 |
-| Data validation | Pydantic |
-| PDF extraction | PyMuPDF |
-| Embeddings | Sentence Transformers |
-| Embedding model | `intfloat/multilingual-e5-base` |
-| Vector database | ChromaDB |
-| Local LLM runtime | Ollama |
-| Generation model | `qwen3.8:27b` |
-| Application runtime integration | Existing HADOTA runtime interface |
-| Testing | pytest |
-| Experimentation | Jupyter Notebook |
-| Numerical processing | NumPy |
-
-## Repository Structure
-
-High-level project structure:
-
-```text
-.
-├── app/
-│   ├── ingestion/
-│   ├── chunking/
-│   ├── embeddings/
-│   ├── vector_store/
-│   ├── retrieval/
-│   └── rag/
-├── data/
-│   ├── raw/
-│   ├── knowledge_base/
-│   │   ├── processed/
-│   │   │   ├── documents.jsonl
-│   │   │   ├── pages.jsonl
-│   │   │   ├── chunks.jsonl
-│   │   │   └── embeddings/
-│   │   └── vector_store/
-│   │       └── chroma/
-│   └── evaluation/
-├── notebooks/
-│   ├── 01_document_loading_and_text_extraction.ipynb
-│   ├── 02_text_chunking.ipynb
-│   ├── 03_embeddings_and_vector_database.ipynb
-│   ├── 04_semantic_retrieval.ipynb
-│   └── 05_grounded_answer_generation.ipynb
-├── prompts/
-├── reports/
-└── tests/
-    ├── ingestion/
-    ├── chunking/
-    ├── embeddings/
-    ├── vector_store/
-    ├── retrieval/
-    └── rag/
+```powershell
+Invoke-RestMethod 'http://127.0.0.1:8000/api/health'
+Invoke-RestMethod 'http://127.0.0.1:8000/api/ready'
 ```
 
-This is a high-level map. Keep local model files, generated datasets, and persistent vector-store data out of version control unless there is a deliberate reason to publish them. Follow the repository's `.gitignore` and data-handling policy.
+`/api/health` reports process liveness. `/api/ready` checks whether the configured application runtime is ready to serve work.
 
-## Current Limitations
+## Configuration
 
-The following boundaries remain important:
+The full local example is in [`env.example`](env.example). The application reads recognized values from `.env` and lets operating-system environment variables override them.
 
-1. **Small corpus:** The inspected knowledge base contains 228 chunks from six Markdown documents.
-2. **English-only source material:** Arabic queries were tested against English evidence. Arabic source-document coverage has not been evaluated.
-3. **Small manual experiment set:** The five generation examples are controlled observations, not a representative benchmark or statistical evaluation.
-4. **Citation entailment:** The application validates citation format and evidence-ID membership. This does not prove that every cited passage semantically supports every sentence in an answer.
-5. **Prompt injection:** Prompt construction is tested, but resistance to every instruction-like or adversarial passage has not been established.
-6. **Abstention calibration:** One unrelated query produced an insufficient-evidence response. Broader weak-match and no-match evaluation remains necessary.
-7. **Latency:** The recorded generation times are individual request observations, not performance guarantees or load-test results.
-8. **Vector equality:** Stored vectors were numerically close to the embedding artifacts within `1e-7`, but not bit-for-bit identical; the maximum observed absolute difference was approximately `1.49e-8`.
-9. **Maintenance warnings:** The recorded test suite includes ChromaDB deprecation warnings. The embedding model manager also emitted a Sentence Transformers `FutureWarning` for a renamed dimension method.
-10. **Documentation freshness:** An older runtime README records `max_new_tokens=16`, while the current application configuration uses a default of 512. The older value is historical and should not be treated as the current default.
+| Variable | Purpose | Example/default |
+|---|---|---|
+| `OLLAMA_HOST` | Ollama base URL | `http://127.0.0.1:11434` |
+| `MODEL_NAME` | Local chat model identifier | `qwen3.8:27b` |
+| `REQUEST_TIMEOUT_SECONDS` | Runtime request timeout | `120` |
+| `KEEP_ALIVE` | Model retention hint passed to runtime | `5m` |
+| `THINK` | Thinking setting where supported | `false` |
+| `NUM_CTX` | Context-window setting | `4096` |
+| `MAX_NEW_TOKENS` | Generation output limit | `512` |
+| `TEMPERATURE` | Sampling temperature | `0.0` |
+| `PUBLIC_MODE` | Enables stricter public-mode validation | `false` |
+| `COOKIE_SECURE` | Secure-cookie requirement | `false` for local HTTP |
+| `ALLOWED_ORIGINS` | Allowed origins for public mode | Empty for local-only mode |
+| `MAX_MESSAGE_CHARS` | Message character limit | `4000` |
+| `MAX_ACTIVE_SESSIONS` | In-memory session cap | `25` |
+| `MAX_CONVERSATIONS_PER_SESSION` | Conversation cap per session | `5` |
+| `SESSION_IDLE_TTL_SECONDS` | Idle session lifetime | `900` |
+| `SESSION_ABSOLUTE_TTL_SECONDS` | Maximum session lifetime | `14400` |
+| `SESSION_RATE_LIMIT_REQUESTS` | Per-session request limit | `10` per `60` seconds |
+| `GLOBAL_GENERATION_RATE_LIMIT_REQUESTS` | Process-wide generation request limit | `20` per `60` seconds |
+| `MAX_ACTIVE_GENERATIONS` | Simultaneous model generations | `1` |
 
-## Next Section — RAG Evaluation & HADOTA Integration
+The vector-store and embedding settings are defined in `app/vector_store/config.py` and `app/embeddings/config.py`; they are not runtime `.env` settings in the documented configuration. Do not turn on public mode by changing a single flag: it requires HTTPS, secure cookies, allowed origins, and all configured resource protections.
 
-The remaining section will evaluate the complete RAG pipeline and integrate it into the existing HADOTA web application.
+## Adding documents and rebuilding the index
 
-Planned scope:
+Place source material in the configured raw knowledge-base directory, then inspect the ingestion options:
 
-- Build a dedicated evaluation dataset with answerable, unanswerable, multi-chunk, Arabic, English, and mixed-language questions.
-- Evaluate retrieval quality separately from answer-generation quality.
-- Measure retrieval metrics such as Recall@K, MRR, and nDCG@K where ground-truth relevance labels support them.
-- Review answer correctness, faithfulness/groundedness, citation accuracy, and abstention behavior.
-- Test weak-evidence, no-match, and instruction-like content cases.
-- Measure retrieval, generation, and end-to-end latency under a repeatable workload.
-- Integrate document question answering into HADOTA while preserving its existing general-chat workflow.
-- Display verifiable source attributions in the browser interface.
-- Run full regression and end-to-end tests.
+```powershell
+python -m app.ingestion.cli --help
+```
 
-These are planned activities, not completed capabilities.
+The default ingestion source is `knowledge base/raw`; processed document/page records are written under `data/knowledge_base/processed/`. Chunking, embedding generation, and ChromaDB indexing are separate stages. See the notebooks and guides before rebuilding the processed corpus or index.
 
-## Reproducibility
+Indexing writes to the persistent local collection. Back up local vector-store data before a deliberate rebuild or migration. Do not delete the ChromaDB directory as a generic troubleshooting step: that removes the local index.
 
-Run commands from the repository root using the project's configured Python environment.
+## API overview
+
+The FastAPI application serves the frontend and API from the same origin. The main documented routes are:
+
+| Method | Route | Purpose |
+|---|---|---|
+| `GET` | `/api/health` | Liveness check. |
+| `GET` | `/api/ready` | Runtime readiness check. |
+| `POST` | `/api/session` | Create an anonymous session. |
+| `POST` | `/api/session/close` | Close the current session. |
+| `DELETE` | `/api/session` | End the session and clear its conversations. |
+| `POST` | `/api/conversations` | Create a conversation. |
+| `GET` | `/api/conversations` | List conversations owned by the session. |
+| `GET` | `/api/conversations/{conversation_id}` | Load a conversation transcript. |
+| `DELETE` | `/api/conversations/{conversation_id}` | Delete a conversation. |
+| `POST` | `/api/conversations/{conversation_id}/messages` | Send a message in the selected mode. |
+| `POST` | `/api/conversations/{conversation_id}/continue` | Continue a response stopped at the output limit. |
+
+Conversation title editing and pinning are frontend conveniences; session conversations are temporary and held in memory by the server. They are not durable account-level records.
+
+## Evaluation and recorded results
+
+The project includes a frozen RAG dataset, saved retrieval runs, evaluation code, selected grounded-answer reviews, and local integration observations. Refer to [`docs/README_06_RAG_Evaluation.md`](docs/README_06_RAG_Evaluation.md) for dataset scope, recorded metrics, commands, and limitations.
+
+The evaluation guide records a 25-case dataset, 228 chunks across six source documents, and retrieval metrics computed from saved runs. Selected answer/citation reviews and a two-case abstention sample are not aggregate guarantees. The documented performance measurements came from one Windows machine and the configured local Ollama model. Treat these as reproducibility evidence for that run, not promises for other hardware, corpora, or questions.
+
+## Tests
+
+Install development dependencies, then run the suite from the repository root:
 
 ```powershell
 python -m pytest tests -q
 ```
 
-The notebooks document the implementation and experiments in sequence:
+Run only the retrieval and RAG evaluation tests where those modules are present:
 
-```text
-notebooks/01_document_loading_and_text_extraction.ipynb
-notebooks/02_text_chunking.ipynb
-notebooks/03_embeddings_and_vector_database.ipynb
-notebooks/04_semantic_retrieval.ipynb
-notebooks/05_grounded_answer_generation.ipynb
+```powershell
+python -m pytest tests/evaluation -q
 ```
 
-For implementation details, experiment records, and acceptance evidence, consult the corresponding section documentation and notebooks.
+Local Ollama smoke tests require Ollama and the configured model to be running. Unit tests and mocked-runtime tests do not imply that the model server is available. Test totals change as the project changes; consult the latest run output rather than treating historical counts in documentation as current.
 
-## Project Principle
+## Project map
 
-Each section builds on validated outputs from the previous sections. Existing ingestion, chunking, embedding, vector-store, retrieval, and runtime components are reused rather than rebuilt unnecessarily.
+```text
+.
+├── app/                 # Ingestion, chunking, embeddings, retrieval, runtime, web app
+├── assets/              # Demo video, screenshots, and other project assets
+├── data/                # Processed data, evaluation inputs, and reports
+├── docs/                # Detailed implementation guides
+├── frontend/            # Browser UI and local vendor assets
+├── knowledge base/raw/  # Source documents for ingestion
+├── notebooks/           # Six-stage RAG development notebooks
+├── reports/             # Recorded evaluation and project reports
+├── tests/               # Unit, integration, and evaluation tests
+├── .env.example         # Local configuration template
+├── requirements.txt     # Runtime dependencies
+└── requirements-dev.txt # Runtime plus notebook/test tooling
+```
 
-Infrastructure tests, qualitative experiments, and formal quality evaluation are reported as different kinds of evidence. A successful pipeline execution is not presented as proof of general answer correctness.
+## Documentation
 
----
+- [Notebook guide](notebooks/README_notebooks.md)
+- [Knowledge-base guide](docs/README_knowledge_base.md)
+- [Document loading and extraction](docs/README_01_Document_Loading_and_Text_Extraction.md)
+- [Text chunking](docs/README_02_text_chunking.md)
+- [Embeddings and vector database](docs/README_03_embeddings_and_vector_database.md)
+- [Semantic retrieval](docs/README_04_semantic_retrieval.md)
+- [Grounded answer generation](docs/README_05_grounded_answer_generation.md)
+- [RAG evaluation](docs/README_06_RAG_Evaluation.md)
 
-<div align="center">
+## Privacy and security boundaries
 
-**Local-first · Evidence-grounded · Reproducible · Built incrementally**
+- The intended default is local development at `127.0.0.1`; inference uses the configured Ollama host.
+- Anonymous conversation state is temporary and in memory. It is removed when a session expires, is closed, or the server process restarts.
+- Do not put passwords, API keys, or confidential personal data into prompts unless you understand how the configured runtime and local machine handle them.
+- `.env`, local vector-store files, generated caches, and model checkpoints should not be committed.
+- The application is not described as publicly deployed, production-certified, or independently security-audited.
+- Never expose Ollama's inference port directly to the public internet. Public sharing is a separate deployment task requiring its own network, origin, cookie, firewall, resource, and shutdown review.
 
-</div>
+## Current limitations
+
+- Answer quality depends on the indexed material, chunk boundaries, retrieval configuration, and local language model.
+- A source citation makes the answer traceable to indexed text, but does not certify that the source itself is true or current.
+- Scanned PDF OCR is not included in the documented ingestion pipeline.
+- The evaluated corpus and query set are small; their scores may not predict behavior on a different knowledge base.
+- General Chat is model-generated and is not constrained to the local document corpus.
+- The documented browser interaction is non-streaming, despite streaming support in lower-level runtime components.
+- Session and conversation data is ephemeral rather than persisted as user accounts or durable chat history.
+
+## License
+
+This project is distributed under the [MIT License](LICENSE).
