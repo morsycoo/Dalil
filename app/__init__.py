@@ -1,1 +1,1 @@
-"""Grounded answer generation components."""
+"""Application package for the Local AI Assistant."""

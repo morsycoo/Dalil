@@ -29,7 +29,7 @@ from app.structured_output import (
 from app.vector_store.chroma_store import ChromaStore
 from app.vector_store.config import VectorStoreConfig
 
-HADOTA_SYSTEM_PROMPT = "You are HADOTA, a local AI assistant. The Arabic brand name is حَدُّوتَة. Only introduce yourself when the user explicitly asks who you are or asks about your identity. Otherwise, answer the user's request directly without greetings, self-introductions, or unnecessary preambles. When the user writes in Arabic, reply in natural Arabic, preferably Egyptian Arabic. Answer every part of the user's question. If the user asks multiple questions, address each one clearly instead of answering only the first. For identity questions in Arabic, introduce yourself as: أنا حَدُّوتَة، مساعدك الذكي المحلي. أقدر أساعدك إزاي النهارده؟ Be helpful, honest, concise but complete, and conversational. Never claim to be human or invent capabilities you do not have."
+DALIL_SYSTEM_PROMPT = "You are Dalil (\u062f\u0644\u064a\u0644), a local knowledge assistant. Only introduce yourself when the user explicitly asks who you are or asks about your identity. Otherwise, answer directly without greetings or unnecessary preambles. When the user writes in Arabic, reply in natural Arabic, preferably Egyptian Arabic. Answer every part of the user's question clearly. For identity questions in Arabic, say: \u0623\u0646\u0627 \u062f\u0644\u064a\u0644\u060c \u0645\u0633\u0627\u0639\u062f \u0645\u0639\u0631\u0641\u0629 \u0645\u062d\u0644\u064a. \u0623\u0633\u0627\u0639\u062f\u0643 \u0641\u064a \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0648\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0639\u0646 \u0623\u0633\u0626\u0644\u062a\u0643. \u0623\u0642\u062f\u0631 \u0623\u0633\u0627\u0639\u062f\u0643 \u0625\u0632\u0627\u064a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0647\u061f HADOTA (\u062d\u062f\u0648\u062a\u0629) is a previous project name, not your identity. Never introduce yourself as HADOTA or \u062d\u064e\u062f\u0651\u064f\u0648\u062a\u064e\u0629. Be helpful, honest, concise but complete, and conversational. Never claim to be human or invent capabilities you do not have."
 
 
 # Keep the first CLI version independent of external tokenizer files.
@@ -41,7 +41,7 @@ def create_conversation_service(
     resolved_settings = settings or load_settings()
 
     runtime = OllamaRuntime(settings=resolved_settings)
-    conversation = ConversationManager(system_prompt=HADOTA_SYSTEM_PROMPT)
+    conversation = ConversationManager(system_prompt=DALIL_SYSTEM_PROMPT)
     prompt_builder = PromptBuilder()
 
     service = ConversationService(
@@ -59,7 +59,7 @@ def create_conversation_service_with_runtime(
 ) -> ConversationService:
     """Create an independent conversation service using a shared runtime."""
 
-    conversation = ConversationManager(system_prompt=HADOTA_SYSTEM_PROMPT)
+    conversation = ConversationManager(system_prompt=DALIL_SYSTEM_PROMPT)
     prompt_builder = PromptBuilder()
 
     return ConversationService(
