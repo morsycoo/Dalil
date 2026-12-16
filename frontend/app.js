@@ -85,7 +85,7 @@
   function syncBusyUI() {
     const busy = isConversationBusy(state.conversationId);
     state.busy = busy;
-    sendButton.disabled = busy || !state.conversationId;
+    sendButton.disabled = busy || !state.sessionReady;
     input.disabled = false;
     $("send-label").textContent = busy
       ? "\u062c\u0627\u0631\u064a \u0627\u0644\u0625\u0631\u0633\u0627\u0644"
@@ -108,19 +108,152 @@
     if (nearBottom) transcript.scrollTop = transcript.scrollHeight;
   }
 
-  function renderMessageContent(body, content) {
-    body.textContent = content;
-    if (window.marked && window.DOMPurify) {
-      const html = window.marked.parse(content, {
-        gfm: true,
-        breaks: false
-      });
-      body.innerHTML = window.DOMPurify.sanitize(html, {
-        USE_PROFILES: { html: true }
-      });
+  function appendInlineMarkdown(parent, text) {
+    const tokenPattern = /(`[^`]+`|\*\*[\s\S]+?\*\*|__[\s\S]+?__|\*[^*\n]+\*)/g;
+    let cursor = 0;
+    let match;
+
+    while ((match = tokenPattern.exec(text)) !== null) {
+      if (match.index > cursor) {
+        parent.appendChild(document.createTextNode(text.slice(cursor, match.index)));
+      }
+
+      const token = match[0];
+      let element;
+      let value;
+
+      if (token.startsWith("`")) {
+        element = document.createElement("code");
+        value = token.slice(1, -1);
+        element.dir = "ltr";
+      } else if (token.startsWith("**") || token.startsWith("__")) {
+        element = document.createElement("strong");
+        value = token.slice(2, -2);
+      } else {
+        element = document.createElement("em");
+        value = token.slice(1, -1);
+      }
+
+      element.textContent = value;
+      parent.appendChild(element);
+      cursor = match.index + token.length;
+    }
+
+    if (cursor < text.length) {
+      parent.appendChild(document.createTextNode(text.slice(cursor)));
     }
   }
 
+  function renderMessageContent(body, content) {
+    body.replaceChildren();
+
+    const lines = String(content ?? "").replace(/\r\n?/g, "\n").split("\n");
+    let paragraphLines = [];
+    let activeList = null;
+    let codeLines = [];
+    let inCodeBlock = false;
+
+    function flushParagraph() {
+      if (paragraphLines.length === 0) return;
+
+      const paragraph = document.createElement("p");
+      paragraphLines.forEach((line, index) => {
+        if (index > 0) paragraph.appendChild(document.createElement("br"));
+        appendInlineMarkdown(paragraph, line);
+      });
+      body.appendChild(paragraph);
+      paragraphLines = [];
+    }
+
+    function closeList() {
+      activeList = null;
+    }
+
+    function flushCodeBlock() {
+      const pre = document.createElement("pre");
+      const code = document.createElement("code");
+      pre.dir = "ltr";
+      code.dir = "ltr";
+      code.textContent = codeLines.join("\n");
+      pre.appendChild(code);
+      body.appendChild(pre);
+      codeLines = [];
+    }
+
+    for (const line of lines) {
+      if (/^\s*```/.test(line)) {
+        flushParagraph();
+        closeList();
+
+        if (inCodeBlock) {
+          flushCodeBlock();
+          inCodeBlock = false;
+        } else {
+          inCodeBlock = true;
+        }
+        continue;
+      }
+
+      if (inCodeBlock) {
+        codeLines.push(line);
+        continue;
+      }
+
+      if (!line.trim()) {
+        flushParagraph();
+        closeList();
+        continue;
+      }
+
+      const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+      if (heading) {
+        flushParagraph();
+        closeList();
+        const element = document.createElement(`h${heading[1].length}`);
+        appendInlineMarkdown(element, heading[2]);
+        body.appendChild(element);
+        continue;
+      }
+
+      const unordered = line.match(/^\s*[-+*]\s+(.+)$/);
+      const ordered = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (unordered || ordered) {
+        flushParagraph();
+        const listTag = unordered ? "ul" : "ol";
+
+        if (!activeList || activeList.tagName.toLowerCase() !== listTag) {
+          closeList();
+          activeList = document.createElement(listTag);
+          body.appendChild(activeList);
+        }
+
+        const item = document.createElement("li");
+        appendInlineMarkdown(item, (unordered || ordered)[1]);
+        activeList.appendChild(item);
+        continue;
+      }
+
+      const quote = line.match(/^\s*&gt;\s?(.*)$/) || line.match(/^\s*>\s?(.*)$/);
+      if (quote) {
+        flushParagraph();
+        closeList();
+        const blockquote = document.createElement("blockquote");
+        appendInlineMarkdown(blockquote, quote[1]);
+        body.appendChild(blockquote);
+        continue;
+      }
+
+      closeList();
+      paragraphLines.push(line);
+    }
+
+    flushParagraph();
+    closeList();
+
+    if (inCodeBlock) {
+      flushCodeBlock();
+    }
+  }
   function addMessage(role, content, options = {}) {
     const article = document.createElement("article");
     article.className = `message ${role}`;
@@ -130,7 +263,7 @@
 
     const label = document.createElement("div");
     label.className = "message-role";
-    label.textContent = role === "user" ? "\u0623\u0646\u062a" : "\u062d\u064e\u062f\u0651\u064f\u0648\u062a\u064e\u0629";
+    label.textContent = role === "user" ? "\u0623\u0646\u062a" : "دليل";
     article.appendChild(label);
 
     if (options.mode) article.dataset.mode = options.mode;
@@ -249,22 +382,217 @@
     welcome.hidden = false;
   }
 
-  function renderConversationList() {
-    const list = $("conversation-list");
-    list.replaceChildren();
-
-    for (const item of state.conversations) {
-      const button = document.createElement("button");
-      button.type = "button";
-      button.className = "conversation-item";
-      button.classList.toggle("active", item.conversation_id === state.conversationId);
-      button.textContent = item.title || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
-      button.title = item.title || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
-      button.addEventListener("click", () => openConversation(item.conversation_id));
-      list.appendChild(button);
+  function readConversationPreferences() {
+    try {
+      const value = JSON.parse(
+        localStorage.getItem("dalil-conversation-preferences-v1") || "{}"
+      );
+      return value && typeof value === "object" && !Array.isArray(value)
+        ? value
+        : {};
+    } catch (_) {
+      return {};
     }
   }
 
+  function saveConversationPreferences(preferences) {
+    try {
+      localStorage.setItem(
+        "dalil-conversation-preferences-v1",
+        JSON.stringify(preferences)
+      );
+      return true;
+    } catch (_) {
+      showToast("تعذر حفظ خيارات المحادثة في هذا المتصفح.");
+      return false;
+    }
+  }
+
+  function getConversationTitle(id, fallback) {
+    const preferences = readConversationPreferences();
+    return preferences[id]?.title || fallback || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+  }
+
+  function renameConversation(item) {
+    const id = item.conversation_id;
+    const currentTitle = getConversationTitle(id, item.title);
+    const nextTitle = window.prompt("اكتب الاسم الجديد للمحادثة:", currentTitle);
+    if (nextTitle === null) return;
+
+    const title = nextTitle.trim();
+    if (!title) {
+      showToast("اسم المحادثة لا يمكن أن يكون فارغًا.");
+      return;
+    }
+
+    const preferences = readConversationPreferences();
+    preferences[id] = { ...(preferences[id] || {}), title };
+    if (!saveConversationPreferences(preferences)) return;
+
+    if (state.conversationId === id) {
+      $("current-title").textContent = title;
+    }
+    renderConversationList();
+  }
+
+  function toggleConversationPin(item) {
+    const id = item.conversation_id;
+    const preferences = readConversationPreferences();
+    const current = preferences[id] || {};
+    const pinned = current.pinned !== true;
+
+    preferences[id] = { ...current, pinned };
+    if (!saveConversationPreferences(preferences)) return;
+
+    renderConversationList();
+    showToast(pinned ? "تم تثبيت المحادثة." : "تم إلغاء تثبيت المحادثة.");
+  }
+
+  async function deleteConversationFromList(item) {
+    const id = item.conversation_id;
+
+    if (isConversationBusy(id)) {
+      showToast("\u0627\u0646\u062a\u0638\u0631 \u062d\u062a\u0649 \u064a\u0646\u062a\u0647\u064a \u0627\u0644\u0631\u062f \u0642\u0628\u0644 \u062d\u0630\u0641 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0629.");
+      return;
+    }
+
+    if (!window.confirm("\u0647\u0644 \u062a\u0631\u064a\u062f \u062d\u0630\u0641 \u0647\u0630\u0647 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0629\u061f")) return;
+
+    const wasActive = state.conversationId === id;
+    try {
+      await api(`/api/conversations/${encodeURIComponent(id)}`, {
+        method: "DELETE"
+      });
+
+      const preferences = readConversationPreferences();
+      delete preferences[id];
+      saveConversationPreferences(preferences);
+
+      if (wasActive) {
+        navigationVersion += 1;
+        state.conversationId = null;
+        messages.replaceChildren();
+        setSelectedMode("general_chat");
+        $("current-title").textContent = "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+        showWelcome();
+        syncBusyUI();
+      }
+
+      await refreshConversations();
+
+      if (wasActive) {
+        closeSidebar();
+        transcript.scrollTop = 0;
+      }
+
+      showToast("\u062a\u0645 \u062d\u0630\u0641 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0629.");
+    } catch (error) {
+      handleError(error, "\u062a\u0639\u0630\u0631 \u062d\u0630\u0641 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0629.");
+    }
+  }
+  function renderConversationList() {
+    const list = $("conversation-list");
+    const preferences = readConversationPreferences();
+    list.replaceChildren();
+
+    const conversations = [...state.conversations].sort((left, right) => {
+      const leftPinned = preferences[left.conversation_id]?.pinned === true;
+      const rightPinned = preferences[right.conversation_id]?.pinned === true;
+      return Number(rightPinned) - Number(leftPinned);
+    });
+
+    for (const item of conversations) {
+      const id = item.conversation_id;
+      const preference = preferences[id] || {};
+      const row = document.createElement("div");
+      row.className = "conversation-row";
+
+      const openButton = document.createElement("button");
+      openButton.type = "button";
+      openButton.className = "conversation-item";
+      openButton.classList.toggle("active", id === state.conversationId);
+      openButton.title = getConversationTitle(id, item.title);
+      openButton.setAttribute("aria-current", id === state.conversationId ? "page" : "false");
+
+      const title = document.createElement("span");
+      title.className = "conversation-title";
+      title.textContent = getConversationTitle(id, item.title);
+      openButton.appendChild(title);
+
+      if (preference.pinned === true) {
+        const pinnedLabel = document.createElement("span");
+        pinnedLabel.className = "conversation-pinned-label";
+        pinnedLabel.textContent = "مثبّت";
+        openButton.appendChild(pinnedLabel);
+      }
+
+      openButton.addEventListener("click", () => openConversation(id));
+
+      const actions = document.createElement("div");
+      actions.className = "conversation-actions";
+
+      const menuButton = document.createElement("button");
+      menuButton.type = "button";
+      menuButton.className = "conversation-menu-trigger";
+      menuButton.textContent = "\u270e";
+      menuButton.title = "خيارات المحادثة";
+      menuButton.setAttribute("aria-label", "خيارات المحادثة");
+      menuButton.setAttribute("aria-expanded", "false");
+
+      const menu = document.createElement("div");
+      menu.className = "conversation-menu";
+      menu.hidden = true;
+
+      const addAction = (action, label, danger = false) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.conversationAction = action;
+        button.textContent = label;
+        if (danger) button.classList.add("danger");
+        menu.appendChild(button);
+      };
+
+      addAction("rename", "إعادة التسمية");
+      addAction(
+        "pin",
+        preference.pinned === true ? "إلغاء التثبيت" : "تثبيت المحادثة"
+      );
+      addAction("delete", "حذف المحادثة", true);
+
+      menuButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        const willOpen = menu.hidden;
+        list.querySelectorAll(".conversation-menu").forEach((otherMenu) => {
+          otherMenu.hidden = true;
+        });
+        list.querySelectorAll(".conversation-menu-trigger").forEach((otherButton) => {
+          otherButton.setAttribute("aria-expanded", "false");
+        });
+        menu.hidden = !willOpen;
+        menuButton.setAttribute("aria-expanded", String(willOpen));
+      });
+
+      menu.addEventListener("click", async (event) => {
+        const actionButton = event.target.closest("[data-conversation-action]");
+        if (!actionButton) return;
+
+        menu.hidden = true;
+        menuButton.setAttribute("aria-expanded", "false");
+
+        if (actionButton.dataset.conversationAction === "rename") {
+          renameConversation(item);
+        } else if (actionButton.dataset.conversationAction === "pin") {
+          toggleConversationPin(item);
+        } else if (actionButton.dataset.conversationAction === "delete") {
+          await deleteConversationFromList(item);
+        }
+      });
+
+      actions.append(menuButton, menu);
+      row.append(openButton, actions);
+      list.appendChild(row);
+    }
+  }
   async function refreshConversations() {
     const data = await api("/api/conversations");
     state.conversations = data.conversations || [];
@@ -293,7 +621,7 @@
     if (navigation !== navigationVersion) return;
     state.conversationId = data.conversation_id;
     syncBusyUI();
-    $("current-title").textContent = data.title || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+    $("current-title").textContent = getConversationTitle(data.conversation_id, data.title);
     showWelcome();
     await refreshConversations();
     closeSidebar();
@@ -312,7 +640,7 @@
         .find((message) => message.mode);
       setSelectedMode(lastModeMessage?.mode || "general_chat");
       syncBusyUI();
-      $("current-title").textContent = data.title || "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+      $("current-title").textContent = getConversationTitle(data.conversation_id, data.title);
       messages.replaceChildren();
       welcome.hidden = true;
 
@@ -451,7 +779,7 @@
       }
 
       if (data.done) {
-        if (data.title) $("current-title").textContent = data.title;
+        if (getConversationTitle(conversationId, data.title)) $("current-title").textContent = getConversationTitle(conversationId, data.title);
         addMessage("assistant", data.content || "", {
           continuationAvailable: data.continuation_available === true,
           mode: data.mode,
@@ -542,6 +870,20 @@
   });
   input.addEventListener("input", resizeInput);
 
+  document.querySelector(".brand").addEventListener("click", (event) => {
+    event.preventDefault();
+    navigationVersion += 1;
+    state.conversationId = null;
+    setSelectedMode("general_chat");
+    showNotice("");
+    messages.replaceChildren();
+    showWelcome();
+    $("current-title").textContent = "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+    syncBusyUI();
+    closeSidebar();
+    transcript.scrollTop = 0;
+    input.focus();
+  });
   $("new-chat").addEventListener("click", async () => {
     try {
       await createConversation();
@@ -608,7 +950,7 @@
         await createConversation();
       }
     } catch (error) {
-      handleError(error, "\u062a\u0639\u0630\u0631 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u062a\u0637\u0628\u064a\u0642. \u062a\u0623\u0643\u062f \u0645\u0646 \u0623\u0646 HADOTA \u064a\u0639\u0645\u0644.");
+      handleError(error, "\u062a\u0639\u0630\u0631 \u062a\u0634\u063a\u064a\u0644 \u0627\u0644\u062a\u0637\u0628\u064a\u0642. \u062a\u0623\u0643\u062f \u0645\u0646 \u0623\u0646 Dalil \u064a\u0639\u0645\u0644.");
     }
   }
 

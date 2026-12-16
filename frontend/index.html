@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
-  <meta name="description" content="حَدُّوتَة — مساعدك الذكي المحلي باللغة العربية">
-  <title>حَدُّوتَة | HADOTA</title>
+  <meta name="description" content="دليل — مساعد معرفة محلي يجيب عن أسئلتك بالاستناد إلى مستنداتك">
+  <title>دليل | Dalil — Local Knowledge Assistant</title>
   <link rel="stylesheet" href="/styles.css">
   <script src="/vendor/node_modules/marked/lib/marked.umd.js" defer></script>
   <script src="/vendor/node_modules/dompurify/dist/purify.min.js" defer></script>
@@ -14,11 +14,16 @@
 <body>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar" aria-label="القائمة الجانبية">
-      <a class="brand" href="/" aria-label="HADOTA مساعدك الذكي">
-        <span class="brand-mark">ح</span>
+      <a class="brand" href="/" aria-label="دليل — مساعد المعرفة المحلي">
+        <span class="brand-mark" aria-hidden="true">
+           <svg class="dalil-lens-icon" viewBox="0 0 48 48" focusable="false">
+             <circle cx="20" cy="20" r="12.5"></circle>
+             <path d="M29.5 29.5 41 41"></path>
+           </svg>
+         </span>
         <span>
-          <strong>حَدُّوتَة</strong>
-          <small>LOCAL AI ASSISTANT</small>
+          <strong>دليل</strong>
+          <small>LOCAL KNOWLEDGE ASSISTANT</small>
         </span>
       </a>
 
@@ -30,7 +35,17 @@
       <nav id="conversation-list" class="conversation-list"
            aria-label="قائمة المحادثات"></nav>
 
-      <div class="sidebar-footer">
+      <div class="dalil-sidebar-scene" aria-hidden="true">
+       <div class="scene-stars"></div>
+       <div class="scene-moon"></div>
+       <div class="scene-dome"></div>
+       <div class="scene-minaret"></div>
+       <div class="scene-pyramid"></div>
+       <div class="scene-water"></div>
+       <div class="scene-caption">معرفة محلية، بإجابات موثّقة</div>
+     </div>
+
+     <div class="sidebar-footer">
         <span class="status-dot" id="connection-dot"></span>
         <span id="connection-label">جاهز للاتصال</span>
         <p>محادثات مؤقتة — بدون حساب</p>
@@ -54,20 +69,42 @@
       <section id="transcript" class="transcript"
                aria-label="سجل المحادثة" aria-live="polite">
         <div id="welcome" class="welcome">
-          <div class="welcome-emblem" aria-hidden="true">ح</div>
-          <div class="welcome-kicker">أهلًا بك في حَدُّوتَة</div>
-          <h1>كل حكاية تبدأ<br><span>بسؤال وفكرة جديدة.</span></h1>
-          <p>مساحتك للتفكير والتعلّم والإبداع بمساعدة الذكاء الاصطناعي.<br>
+         <div class="welcome-art" aria-hidden="true">
+           <svg viewBox="0 0 260 220" role="presentation">
+             <defs>
+               <linearGradient id="dalil-page" x1="0" y1="0" x2="1" y2="1">
+                 <stop offset="0" stop-color="#35e3d0" stop-opacity=".48"/>
+                 <stop offset="1" stop-color="#0a3448" stop-opacity=".16"/>
+               </linearGradient>
+             </defs>
+             <path class="art-page-back" d="M49 35h119l31 31v119H49z"/>
+             <path class="art-page" d="M67 20h115l31 31v132H67z"/>
+             <path class="art-fold" d="M182 20v32h31"/>
+             <path class="art-line" d="M91 76h91M91 98h91M91 120h72M91 142h63"/>
+             <circle class="art-lens" cx="176" cy="151" r="28"/>
+             <path class="art-handle" d="m196 172 23 23"/>
+           </svg>
+         </div>
+          <div class="welcome-emblem" aria-hidden="true">
+           <svg class="dalil-lens-icon" viewBox="0 0 48 48" focusable="false">
+             <circle cx="20" cy="20" r="12.5"></circle>
+             <path d="M29.5 29.5 41 41"></path>
+           </svg>
+         </div>
+          <div class="welcome-kicker">مساعدك المحلي للمعرفة</div>
+         <div class="welcome-kicker">أهلًا بك في دليل</div>
+          <h1>اسأل عن معرفتك<br><span>وشوف دليلك للمصدر.</span></h1>
+          <p>إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.<br>
              اكتب فكرتك وابدأ حوارك.</p>
           <div class="suggestions">
-            <button type="button" data-prompt="ساعدني أتعلم مهارة جديدة خطوة بخطوة.">
-              <span>01</span><span>تعلّم شيئًا جديدًا</span><b>?</b>
+            <button type="button" data-prompt="ما العمليات التي يعرّفها RuntimeInterface؟">
+              <span>01</span><span>اسأل عن مكوّنات المشروع</span><b>←</b>
             </button>
-            <button type="button" data-prompt="Help me explore a new idea step by step.">
-              <span>02</span><span>Explore a new idea</span><b>?</b>
+            <button type="button" data-prompt="ما حدود الجلسات ومعدلات التوليد في HADOTA؟">
+              <span>02</span><span>اسأل عن حدود التشغيل</span><b>←</b>
             </button>
-            <button type="button" data-prompt="ساعدني في تنظيم أفكاري ووضع خطة واضحة.">
-              <span>03</span><span>نظّم أفكارك وخطّط</span><b>?</b>
+            <button type="button" data-prompt="اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات.">
+              <span>03</span><span>افهم كيف تعمل الاستشهادات</span><b>←</b>
             </button>
           </div>
         </div>
@@ -86,7 +123,7 @@
             </label>
             <label class="mode-option">
               <input type="radio" name="chat-mode" value="document_qa">
-              <span>سؤال من المستندات</span>
+              <span>اسأل مستنداتك</span>
             </label>
           </fieldset>
           <label class="visually-hidden" for="message-input">نص الرسالة</label>
