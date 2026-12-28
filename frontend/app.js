@@ -35,6 +35,10 @@
   const t = key => (ui[state.language] || ui.ar)[key];
   function applyLanguage() {
     const en = state.language === "en"; document.documentElement.lang = state.language; document.documentElement.dir = en ? "ltr" : "rtl";
+    const currentTitle = $("current-title");
+    if (currentTitle && [ui.ar.newChat, ui.en.newChat].includes(currentTitle.textContent.trim())) {
+      currentTitle.textContent = t("newChat");
+    }
     $("language-toggle").textContent = en ? "العربية" : "English"; $(".brand").setAttribute("aria-label", t("brand"));
     $("document-input").parentElement.title = en ? "Attach text files" : "إرفاق ملفات نصية";
     $("document-input").parentElement.setAttribute("aria-label", en ? "Attach text files" : "إرفاق ملفات نصية");
@@ -42,7 +46,7 @@
     document.querySelectorAll(".welcome-kicker")[0].textContent=t("k1"); document.querySelectorAll(".welcome-kicker")[1].textContent=t("k2"); $(".welcome h1").innerHTML=t("h1")+"<br><span>"+t("h2")+"</span>"; $(".welcome > p").textContent=t("body"); $(".welcome > p").style.whiteSpace="pre-line";
     document.querySelectorAll(".suggestions button").forEach((b,i)=>{b.children[1].textContent=t("p")[i];b.dataset.prompt=t("q")[i];});
     modeInputs.forEach(x=>x.nextElementSibling.textContent=x.value==="general_chat"?t("general"):t("docs")); input.placeholder=t("placeholder"); $("send-label").textContent=t("send"); $("composer-hint").textContent=t("hint"); $("privacy-note").textContent=t("privacy"); $("dictation-button").title=t("mic"); $("dictation-button").setAttribute("aria-label",t("mic"));
-    $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); $("session-note").textContent=t("sessionNote"); $("end-session").textContent=t("endSession"); $("message-label").textContent=t("messageLabel"); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
+    $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); $("session-note").textContent=t("sessionNote"); $("end-session").textContent=t("endSession"); $("message-label").textContent=t("messageLabel"); renderConversationList(); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
   }
   $("language-toggle").addEventListener("click",()=>{state.language=state.language==="ar"?"en":"ar";applyLanguage();});
   $("document-input").addEventListener("change", async (event) => {
@@ -935,7 +939,7 @@
     showNotice("");
     messages.replaceChildren();
     showWelcome();
-    $("current-title").textContent = "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+    $("current-title").textContent = t("newChat");
     syncBusyUI();
     closeSidebar();
     transcript.scrollTop = 0;
@@ -974,7 +978,7 @@
       setSelectedMode("general_chat");
       renderConversationList();
       showWelcome();
-      $("current-title").textContent = "\u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629";
+      $("current-title").textContent = t("newChat");
       await ensureSession();
       await createConversation();
       showToast("\u062a\u0645 \u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u062c\u0644\u0633\u0629 \u0648\u0628\u062f\u0621 \u062c\u0644\u0633\u0629 \u062c\u062f\u064a\u062f\u0629.");
@@ -1014,42 +1018,3 @@
   applyLanguage();
   init();
 })();
-
-
-
-// Keep conversation labels in sync when the language changes.
-(() => {
-  const syncDalilConversationLabels = () => {
-    const english = document.documentElement.lang === "en";
-    const titles = document.querySelectorAll("#current-title");
-    for (const title of titles) {
-      const value = title.textContent.trim();
-      if (value === "محادثة جديدة" || value === "New chat") {
-        title.textContent = english ? "New chat" : "محادثة جديدة";
-      }
-    }
-    const labels = {
-      "إعادة التسمية": "Rename",
-      "تثبيت المحادثة": "Pin conversation",
-      "إلغاء التثبيت": "Unpin conversation",
-      "حذف المحادثة": "Delete conversation"
-    };
-    const arabic = {
-      "Rename": "إعادة التسمية",
-      "Pin conversation": "تثبيت المحادثة",
-      "Unpin conversation": "إلغاء التثبيت",
-      "Delete conversation": "حذف المحادثة"
-    };
-    for (const button of document.querySelectorAll("button")) {
-      const value = button.textContent.trim();
-      const replacement = english ? labels[value] : arabic[value];
-      if (replacement) button.textContent = replacement;
-    }
-  };
-  new MutationObserver(syncDalilConversationLabels).observe(document.documentElement, {
-    subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["lang"]
-  });
-  syncDalilConversationLabels();
-})();
-
-// Dalil translation sync
