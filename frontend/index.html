@@ -44,10 +44,10 @@
        <div class="scene-caption">معرفة محلية، بإجابات موثّقة</div>
      </div>
 
-     <div class="sidebar-footer">
+      <div class="sidebar-footer">
         <span class="status-dot" id="connection-dot"></span>
         <span id="connection-label">جاهز للاتصال</span>
-        <p>محادثات مؤقتة — بدون حساب</p>
+        <p id="session-note">محادثات مؤقتة — بدون حساب</p>
         <button id="end-session" class="text-button" type="button">
           إنهاء الجلسة وحذف المحادثات
         </button>
@@ -125,9 +125,14 @@
               <span>اسأل مستنداتك</span>
             </label>
           </fieldset>
-          <label class="visually-hidden" for="message-input">نص الرسالة</label>
+          <label id="message-label" class="visually-hidden" for="message-input">نص الرسالة</label>
           <textarea id="message-input" rows="1" maxlength="4000"
                     placeholder="اكتب رسالتك هنا..." required></textarea>
+          <label class="attach-button" for="document-input" title="إرفاق ملف نصي" aria-label="إرفاق ملف نصي">
+            <span aria-hidden="true">＋</span>
+            <input id="document-input" type="file" accept=".txt,.md,text/plain,text/markdown" multiple hidden>
+          </label>
+          <div id="document-list" class="document-list" aria-live="polite"></div>
           <div class="composer-bottom">
             <span id="composer-hint">Enter للإرسال · Shift + Enter لسطر جديد</span>
             <div class="composer-actions"><span id="dictation-status" class="dictation-status" role="status" aria-live="polite"></span><button id="dictation-button" class="dictation-button" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙</button>

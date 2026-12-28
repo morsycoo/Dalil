@@ -147,6 +147,22 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
   line-height: 1.95; font-size: 15px; overflow-wrap: anywhere;
   unicode-bidi: plaintext; white-space: pre-wrap;
 }
+
+.attach-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  margin-inline-start: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 23px;
+}
+.attach-button:hover { background: var(--panel-soft); }
+.document-list { display: inline; margin-inline-start: 8px; color: var(--muted); font-size: 12px; }
 .message.user .message-content {
   background: #22252d; border: 1px solid #30333c; border-radius: 14px 14px 4px 14px;
   padding: 12px 16px;
@@ -1487,8 +1503,10 @@ body {
 
 /* Public bilingual controls and browser speech dictation */
 .topbar-controls{display:flex;align-items:center;gap:12px}
-.language-toggle,.dictation-button{border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text);padding:8px 12px;min-height:40px}
-.language-toggle:hover,.dictation-button:hover{border-color:var(--gold)}
+.language-toggle,.dictation-button,.attach-button{border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text);padding:8px 12px;min-height:40px}
+.language-toggle:hover,.dictation-button:hover,.attach-button:hover{border-color:var(--gold)}
+.attach-button{display:inline-flex;align-items:center;justify-content:center;width:40px;cursor:pointer;font-size:22px}
+.document-list{font-size:11px;color:var(--gold);overflow-wrap:anywhere}
 .composer-actions{display:flex;align-items:center;gap:8px}
 .dictation-button{width:42px;padding:6px}
 .dictation-button.recording{border-color:#e66b69;color:#ff928c;box-shadow:0 0 0 3px #e66b6922}

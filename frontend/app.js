@@ -11,7 +11,8 @@
     closing: false,
     mode: "general_chat",
     language: (() => { try { return localStorage.getItem("dalil-language") === "en" ? "en" : "ar"; } catch (_) { return "ar"; } })(),
-    recognition: null
+    recognition: null,
+    documents: []
   };
 
   const transcript = $("transcript");
@@ -28,20 +29,38 @@
   let navigationVersion = 0;
 
   const ui = {
-    ar: {brand:"دليل — مساعد المعرفة المحلي",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",local:"محلي",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الإملاء يتحول إلى نص عبر المتصفح وقد يعالج الصوت وفق إعداداته؛ لا يرفعه دليل إلى خادمه.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال"},
-    en: {brand:"Dalil — Local Knowledge Assistant",newChat:"New chat",history:"Your conversations",work:"Workspace",local:"Local",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings to its server.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect"}
+    ar: {brand:"دليل — مساعد المعرفة المحلي",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",local:"محلي",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الإملاء يتحول إلى نص عبر المتصفح وقد يعالج الصوت وفق إعداداته؛ لا يرفعه دليل إلى خادمه.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال",sessionNote:"محادثات مؤقتة — بدون حساب",endSession:"إنهاء الجلسة وحذف المحادثات",messageLabel:"نص الرسالة",insufficient:"الأدلة غير كافية",menu:"خيارات المحادثة",pinned:"مثبّت",saveError:"تعذر حفظ خيارات المحادثة في هذا المتصفح.",retry:"إعادة المحاولة",sendError:"تعذر إرسال الرسالة."},
+    en: {brand:"Dalil — Local Knowledge Assistant",newChat:"New chat",history:"Your conversations",work:"Workspace",local:"Local",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings to its server.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect",sessionNote:"Temporary conversations — no account",endSession:"End session and delete conversations",messageLabel:"Message text",insufficient:"Evidence is insufficient",menu:"Conversation options",pinned:"Pinned",saveError:"Could not save conversation options in this browser.",retry:"Retry",sendError:"Could not send the message."}
   };
   const t = key => (ui[state.language] || ui.ar)[key];
   function applyLanguage() {
     const en = state.language === "en"; document.documentElement.lang = state.language; document.documentElement.dir = en ? "ltr" : "rtl";
     $("language-toggle").textContent = en ? "العربية" : "English"; $(".brand").setAttribute("aria-label", t("brand"));
+    $("document-input").parentElement.title = en ? "Attach text files" : "إرفاق ملفات نصية";
+    $("document-input").parentElement.setAttribute("aria-label", en ? "Attach text files" : "إرفاق ملفات نصية");
     $("new-chat").innerHTML = '<span aria-hidden="true">+</span> ' + t("newChat"); $(".sidebar-heading").textContent=t("history"); $(".eyebrow").textContent=t("work"); $("topbar-badge").lastChild.textContent=" "+t("local");
     document.querySelectorAll(".welcome-kicker")[0].textContent=t("k1"); document.querySelectorAll(".welcome-kicker")[1].textContent=t("k2"); $(".welcome h1").innerHTML=t("h1")+"<br><span>"+t("h2")+"</span>"; $(".welcome > p").textContent=t("body"); $(".welcome > p").style.whiteSpace="pre-line";
     document.querySelectorAll(".suggestions button").forEach((b,i)=>{b.children[1].textContent=t("p")[i];b.dataset.prompt=t("q")[i];});
     modeInputs.forEach(x=>x.nextElementSibling.textContent=x.value==="general_chat"?t("general"):t("docs")); input.placeholder=t("placeholder"); $("send-label").textContent=t("send"); $("composer-hint").textContent=t("hint"); $("privacy-note").textContent=t("privacy"); $("dictation-button").title=t("mic"); $("dictation-button").setAttribute("aria-label",t("mic"));
-    $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
+    $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); $("session-note").textContent=t("sessionNote"); $("end-session").textContent=t("endSession"); $("message-label").textContent=t("messageLabel"); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
   }
   $("language-toggle").addEventListener("click",()=>{state.language=state.language==="ar"?"en":"ar";applyLanguage();});
+  $("document-input").addEventListener("change", async (event) => {
+    const files = Array.from(event.target.files || []);
+    state.documents = [];
+    let total = 0;
+    for (const file of files) {
+      if (!/\.(txt|md)$/i.test(file.name)) { showToast(state.language === "en" ? "Only .txt and .md files are supported." : "يدعم دليل ملفات النص TXT وMarkdown فقط."); continue; }
+      if (file.size > 48000) { showToast(state.language === "en" ? "A text file is too large. Choose a file under 48 KB." : "حجم الملف كبير. اختر ملفًا أقل من ٤٨ كيلوبايت."); continue; }
+      const text = await file.text();
+      total += text.length;
+      if (total > 12000) { state.documents = []; showToast(state.language === "en" ? "The combined text limit is 12,000 characters." : "الحد الإجمالي للنصوص المرفقة ١٢٬٠٠٠ حرف."); break; }
+      state.documents.push({name:file.name,text});
+    }
+    $("document-list").textContent = state.documents.map(item => item.name).join(" · ");
+    if (state.documents.length) setSelectedMode("document_qa");
+    event.target.value = "";
+  });
   $("dictation-button").addEventListener("click",()=>{
     const Api=window.SpeechRecognition||window.webkitSpeechRecognition; if(!Api){showToast(t("unsupported"));return;} if(state.recognition){state.recognition.stop();return;}
     const rec=new Api();state.recognition=rec;rec.lang=state.language==="ar"?"ar-EG":"en-US";rec.continuous=false;rec.interimResults=false;
@@ -309,7 +328,7 @@
         statusLabel.className = "message-status insufficient-evidence-status";
         statusLabel.setAttribute("role", "status");
         statusLabel.setAttribute("aria-live", "polite");
-        statusLabel.textContent = "الأدلة غير كافية";
+        statusLabel.textContent = t("insufficient");
         article.appendChild(statusLabel);
       }
     }
@@ -432,7 +451,7 @@
       );
       return true;
     } catch (_) {
-      showToast("تعذر حفظ خيارات المحادثة في هذا المتصفح.");
+      showToast(t("saveError"));
       return false;
     }
   }
@@ -551,7 +570,7 @@
       if (preference.pinned === true) {
         const pinnedLabel = document.createElement("span");
         pinnedLabel.className = "conversation-pinned-label";
-        pinnedLabel.textContent = "مثبّت";
+        pinnedLabel.textContent = t("pinned");
         openButton.appendChild(pinnedLabel);
       }
 
@@ -564,8 +583,8 @@
       menuButton.type = "button";
       menuButton.className = "conversation-menu-trigger";
       menuButton.textContent = "\u270e";
-      menuButton.title = "خيارات المحادثة";
-      menuButton.setAttribute("aria-label", "خيارات المحادثة");
+      menuButton.title = t("menu");
+      menuButton.setAttribute("aria-label", t("menu"));
       menuButton.setAttribute("aria-expanded", "false");
 
       const menu = document.createElement("div");
@@ -764,6 +783,12 @@
     if (!content) return;
 
     const mode = retryOptions.mode || state.mode;
+    if (mode === "document_qa" && state.documents.length === 0) {
+      showToast(state.language === "en"
+        ? "Attach a .txt or .md file before asking about a document."
+        : "أرفق ملف TXT أو Markdown قبل سؤال المستندات.");
+      return;
+    }
     if (
       retryOptions.conversationId &&
       state.conversationId !== retryOptions.conversationId
@@ -796,7 +821,9 @@
         `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
         {
           method: "POST",
-          body: JSON.stringify({ content, mode, language: state.language })
+          body: JSON.stringify({ content, mode, language: state.language,
+            document_name: mode === "document_qa" ? state.documents.map(item => item.name).join(", ") || null : null,
+            document_text: mode === "document_qa" ? state.documents.map(item => item.text).join("\n\n") || null : null })
         }
       );
 
@@ -834,7 +861,9 @@
 
       const failed = addMessage(
         "assistant",
-        "\u0644\u0645 \u064a\u0645\u0643\u0646 \u0625\u0643\u0645\u0627\u0644 \u0627\u0644\u0637\u0644\u0628. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0648\u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649."
+        state.language === "en"
+          ? "The request did not finish. Check your connection and try again."
+          : "\u0644\u0645 \u064a\u0645\u0643\u0646 \u0625\u0643\u0645\u0627\u0644 \u0627\u0644\u0637\u0644\u0628. \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644 \u0648\u062d\u0627\u0648\u0644 \u0645\u0631\u0629 \u0623\u062e\u0631\u0649."
       );
 
       const retry = document.createElement("button");
@@ -854,7 +883,7 @@
       actions.className = "message-actions";
       actions.appendChild(retry);
       failed.appendChild(actions);
-      handleError(error, "\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0644\u0629.");
+      handleError(error, state.language === "en" ? t("sendError") : "\u062a\u0639\u0630\u0631 \u0625\u0631\u0633\u0627\u0644 \u0627\u0644\u0631\u0633\u0627\u0644\u0629.");
     } finally {
       setBusy(false, conversationId);
       if (state.conversationId === conversationId) {

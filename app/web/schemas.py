@@ -46,6 +46,8 @@ class SendMessageRequest(StrictRequestModel):
         default="general_chat",
         description="Assistant mode for this message.",
     )
+    document_text: str | None = Field(default=None, max_length=12000)
+    document_name: str | None = Field(default=None, max_length=200)
     language: Literal["ar", "en"] = Field(
         default="ar",
         description="Preferred response language for this turn.",

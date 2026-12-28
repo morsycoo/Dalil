@@ -3,44 +3,41 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from collections.abc import Callable
 from pathlib import Path
 
 from app.config import RuntimeSettings, load_settings
-from app.context.token_counter import TokenCounter
 from app.conversation import ConversationManager
-from app.embeddings.config import EmbeddingConfig
-from app.embeddings.encoder import EmbeddingEncoder
-from app.embeddings.model import EmbeddingModelManager
 from app.prompt_builder import PromptBuilder
-from app.rag.context_builder import EvidenceContextBuilder
-from app.rag.generator import GroundedGenerator
-from app.rag.prompt_builder import GroundedPromptBuilder
-from app.rag.service import GroundedAnswerService
-from app.retrieval.retriever import RetrievalService
+from app.runtime.base import RuntimeInterface
 from app.runtime.exceptions import RuntimeErrorBase
+from app.runtime.groq_runtime import GroqRuntime
 from app.runtime.ollama_runtime import OllamaRuntime
 from app.services.conversation_service import ConversationService
 from app.structured_output import (
     AssistantStructuredResponse,
     StructuredOutputError,
 )
-from app.vector_store.chroma_store import ChromaStore
-from app.vector_store.config import VectorStoreConfig
 
 DALIL_SYSTEM_PROMPT = "You are Dalil (\u062f\u0644\u064a\u0644), a local knowledge assistant. Only introduce yourself when the user explicitly asks who you are or asks about your identity. Otherwise, answer directly without greetings or unnecessary preambles. When the user writes in Arabic, reply in natural Arabic, preferably Egyptian Arabic. Answer every part of the user's question clearly. For identity questions in Arabic, say: \u0623\u0646\u0627 \u062f\u0644\u064a\u0644\u060c \u0645\u0633\u0627\u0639\u062f \u0645\u0639\u0631\u0641\u0629 \u0645\u062d\u0644\u064a. \u0623\u0633\u0627\u0639\u062f\u0643 \u0641\u064a \u0627\u0644\u0628\u062d\u062b \u0639\u0646 \u0627\u0644\u0645\u0639\u0644\u0648\u0645\u0627\u062a \u0648\u0627\u0644\u0625\u062c\u0627\u0628\u0629 \u0639\u0646 \u0623\u0633\u0626\u0644\u062a\u0643. \u0623\u0642\u062f\u0631 \u0623\u0633\u0627\u0639\u062f\u0643 \u0625\u0632\u0627\u064a \u0627\u0644\u0646\u0647\u0627\u0631\u062f\u0647\u061f HADOTA (\u062d\u062f\u0648\u062a\u0629) is a previous project name, not your identity. Never introduce yourself as HADOTA or \u062d\u064e\u062f\u0651\u064f\u0648\u062a\u064e\u0629. Be helpful, honest, concise but complete, and conversational. Never claim to be human or invent capabilities you do not have."
+
+
+def create_runtime(settings: RuntimeSettings) -> RuntimeInterface:
+    """Select local Ollama or hosted Groq from validated settings."""
+    if settings.runtime_provider == "groq":
+        return GroqRuntime(settings=settings)
+    return OllamaRuntime(settings=settings)
 
 
 # Keep the first CLI version independent of external tokenizer files.
 def create_conversation_service(
     settings: RuntimeSettings | None = None,
-) -> tuple[OllamaRuntime, ConversationService]:
+) -> tuple[RuntimeInterface, ConversationService]:
     """Create the runtime and conversation service using project settings."""
 
     resolved_settings = settings or load_settings()
 
-    runtime = OllamaRuntime(settings=resolved_settings)
+    runtime = create_runtime(resolved_settings)
     conversation = ConversationManager(system_prompt=DALIL_SYSTEM_PROMPT)
     prompt_builder = PromptBuilder()
 
@@ -55,7 +52,7 @@ def create_conversation_service(
 
 
 def create_conversation_service_with_runtime(
-    runtime: OllamaRuntime,
+    runtime: RuntimeInterface,
 ) -> ConversationService:
     """Create an independent conversation service using a shared runtime."""
 
@@ -71,7 +68,7 @@ def create_conversation_service_with_runtime(
 
 
 def create_grounded_answer_service_with_runtime(
-    runtime: OllamaRuntime,
+    runtime: RuntimeInterface,
     settings: RuntimeSettings | None = None,
 ):
     """Create the grounded QA service using the shared runtime and local index."""
@@ -266,7 +263,7 @@ def run_cli(
     if input_fn is None:
         input_fn = input
 
-    runtime: OllamaRuntime | None = None
+    runtime: RuntimeInterface | None = None
 
     try:
         settings = load_settings()
@@ -357,52 +354,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
-
-def create_grounded_answer_service_with_runtime(
-    runtime: OllamaRuntime,
-    settings: RuntimeSettings | None = None,
-) -> GroundedAnswerService:
-    """Create the grounded QA service using shared runtime and local data."""
-
-    resolved_settings = settings or runtime.settings
-
-    # Keep embedding inference on CPU to avoid competing with Ollama for GPU memory.
-    embedding_config = EmbeddingConfig(device="cpu")
-    embedding_model = EmbeddingModelManager(embedding_config).load()
-    encoder = EmbeddingEncoder(
-        model=embedding_model,
-        config=embedding_config,
-    )
-
-    vector_store = ChromaStore(
-        config=VectorStoreConfig(),
-        embedding_config=embedding_config,
-    )
-    vector_store.connect()
-    vector_store.load_existing_collection()
-
-    retriever = RetrievalService(
-        encoder=encoder,
-        store=vector_store,
-        embedding_config=embedding_config,
-    )
-
-    project_root = Path(__file__).resolve().parents[1]
-    tokenizer_path = (
-        project_root / "assets" / "tokenizers" / "qwen3.8-27b" / "tokenizer.json"
-    )
-    token_counter = TokenCounter(tokenizer_path)
-    prompt_builder = GroundedPromptBuilder()
-    context_builder = EvidenceContextBuilder(
-        token_counter=token_counter,
-        prompt_renderer=prompt_builder,
-    )
-
-    return GroundedAnswerService(
-        retriever=retriever,
-        context_builder=context_builder,
-        generator=GroundedGenerator(runtime),
-        num_ctx=resolved_settings.num_ctx,
-        max_new_tokens=resolved_settings.max_new_tokens,
-    )

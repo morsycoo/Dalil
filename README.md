@@ -1,7 +1,7 @@
 <div align="center">
 
 # دليل | DALIL
-### A local knowledge assistant for asking questions and tracing answers to their sources
+### A bilingual knowledge assistant for asking questions and tracing answers to their sources
 
 <img src="assets/DALIL.png" alt="DALIL — Local Knowledge Assistant" width="900">
 
@@ -43,9 +43,9 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 |---|---|
 | **Product** | دليل — Dalil Local Knowledge Assistant |
 | **Meaning** | Arabic: guide, guide/person who leads, or evidence according to context |
-| **Experience** | Arabic/English General Chat and a separate document-grounded Q&A mode |
+| **Experience** | Arabic/English General Chat, indexed local Document QA, and uploaded-text Q&A in hosted mode |
 | **Web application** | FastAPI + Uvicorn, serving the frontend and API on one origin |
-| **Inference runtime** | Ollama, configured for local inference |
+| **Inference runtime** | Ollama for local inference; optional Groq OpenAI-compatible API for hosted inference |
 | **Recorded chat model** | `qwen3.8:27b` — a 27-billion-parameter model in the recorded setup |
 | **Embedding model** | `intfloat/multilingual-e5-base`, pinned revision, 768-dimensional normalized vectors |
 | **Vector database** | Persistent ChromaDB collection using cosine distance |
@@ -53,7 +53,9 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 | **Frontend** | Semantic HTML, CSS, and vanilla JavaScript; Arabic RTL and English LTR UI with a persistent language switch |
 | **Knowledge sources** | Local `.txt`, `.md`, and native-text `.pdf` documents in the documented ingestion path |
 | **Conversation storage** | Anonymous in-memory sessions; temporary and cleared on expiry or application restart |
-| **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |\n| **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
+| **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |
+| **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
+| **Uploaded documents** | Hosted text Q&A accepts TXT and Markdown files, up to 12,000 combined characters |
 | **Recorded RAG corpus baseline** | 6 source documents, 228 chunks, 228 embeddings in the original indexed baseline |
 | **Recorded evaluation** | Frozen 25-case dataset; retrieval metrics and selected answer/citation reviews |
 | **Verification status** | See [Verification and results](#verification-and-results) for the exact run and its Ollama availability limitation |
@@ -64,7 +66,7 @@ Counts, metrics, model tags, and test outcomes above describe recorded project s
 
 ## Live Demo
 
-> **Deployment status: not yet live.** The current repository runs with local Ollama. The Cloudflare Quick Tunnel used during development was temporary and is not a stable public demo URL. See [Public demo deployment status](#public-demo-deployment-status) for deployment constraints.
+> **Deployment status: not yet live.** A Groq runtime adapter and Vercel routing configuration are prepared; a public URL is not available until Vercel is configured and verified.
 
 ### Watch Dalil in Action
 
@@ -526,9 +528,13 @@ These are observations from a small number of local runs, not latency guarantees
 
 ## Public demo deployment status
 
-A public deployment has not been verified, so this README does not publish a demo URL. Dalil's current server starts the local qwen3.8:27b model through Ollama and also initializes the local embedding model and Chroma collection for Document QA. A Vercel Function is not a drop-in host for that stack: the Hobby Python bundle limit is 500 MB and function memory is capped at 2 GB, while the configured local chat model alone is approximately 17 GB in the maintainer's environment. See [Vercel Python runtime limits](https://vercel.com/docs/functions/runtimes/python) and [Vercel Function limits](https://vercel.com/docs/functions/limitations).
+A public deployment has not been verified, so this README does not publish a demo URL. The repository now has an optional Groq runtime selected with RUNTIME_PROVIDER=groq; GROQ_API_KEY must be stored as a Vercel secret environment variable, and GROQ_MODEL_NAME defaults to qwen/qwen3.8-27b. The key is never sent to the browser. The local Ollama path remains the default for local development.
 
-A free public deployment therefore needs a separate hosted inference provider and a server-side secret, plus deployment-specific resource checks. The Gemini Developer API documents a free tier, but its free-tier content may be used to improve Google's products; do not send confidential documents or sensitive prompts through that tier. See [Gemini API pricing and data use](https://ai.google.dev/gemini-api/docs/pricing). No provider key is committed to this repository. The local Ollama path remains the verified runtime path until a hosted provider is configured and the public deployment is tested end to end.
+The hosted document mode accepts visitor-provided .txt and .md files, sends up to 12,000 combined characters as request context, and returns no indexed-source citation. This is separate from local indexed RAG, which keeps its Chroma retrieval and citation workflow. Browser speech recognition remains browser-managed and sends only the transcribed text to Dalil.
+
+Before making the hosted demo public, configure RUNTIME_PROVIDER=groq, GROQ_API_KEY, GROQ_MODEL_NAME, PUBLIC_MODE=true, COOKIE_SECURE=true, and the exact ALLOWED_ORIGINS for the deployed HTTPS hostname in Vercel. Groq lists qwen/qwen3.8-27b with a 131,072-token context and a 16,384-token max completion in its current model catalog; provider price and quota depend on the account and may change. Review the [Groq supported models and pricing](https://console.groq.com/docs/models) before enabling public traffic. Do not place the secret in Git or a client-side variable.
+
+Vercel Functions can route separate requests to different ephemeral instances. Dalil's current anonymous session store is in process memory, so session continuity is not guaranteed across function instances. A durable shared session store is still needed before claiming reliable public multi-request sessions. See [Vercel Python runtime](https://vercel.com/docs/functions/runtimes/python) and [Function limits](https://vercel.com/docs/functions/limitations).
 
 ### Bilingual interface and speech input
 
@@ -716,7 +722,11 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 | Variable | Default | Purpose |
 |---|---:|---|
 | `OLLAMA_HOST` | `http://127.0.0.1:11434` | Ollama base URL; API paths are added by the runtime adapter. |
-| `MODEL_NAME` | `qwen3.8:27b` | Installed chat model tag. |
+| `MODEL_NAME` | `qwen3.8:27b` | Installed local chat model tag. |
+| `RUNTIME_PROVIDER` | `ollama` | Selects `ollama` for local inference or `groq` for hosted inference. |
+| `GROQ_BASE_URL` | Groq API URL | OpenAI-compatible hosted API endpoint. |
+| `GROQ_API_KEY` | unset | Server-side secret; required for Groq and must be configured as a Vercel secret. |
+| `GROQ_MODEL_NAME` | `qwen/qwen3.8-27b` | Groq model identifier, independent of the local Ollama model tag. |
 | `REQUEST_TIMEOUT_SECONDS` | `120` | Runtime HTTP timeout. |
 | `KEEP_ALIVE` | `5m` | Ollama model retention hint. |
 | `THINK` | `false` | Thinking option where supported. |
@@ -743,7 +753,7 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 
 The embedding model and vector-store settings are separately defined in `app/embeddings/config.py` and `app/vector_store/config.py`: model ID/revision, vector dimension, sequence length, query/passage prefixes, local-files-only loading, device, persistent directory, collection name, cosine metric, and telemetry behavior. They are not configurable through the runtime `.env` mapping in the documented setup.
 
-Public mode is not a one-flag deployment option. It validates HTTPS origins, secure cookies, and bounded session, message, rate, request, and generation settings. Public hosting is outside the present local-first scope.
+Public mode validates HTTPS origins, secure cookies, and bounded session, message, rate, request, and generation settings. The Vercel entry point is `vercel.json`. Production environment variables should include `RUNTIME_PROVIDER=groq`, `GROQ_API_KEY`, `GROQ_MODEL_NAME=qwen/qwen3.8-27b`, `PUBLIC_MODE=true`, `COOKIE_SECURE=true`, and `ALLOWED_ORIGINS` set to the exact HTTPS origin. A deployment still needs an end-to-end check, and current in-memory sessions do not guarantee continuity across separate serverless instances.
 
 ---
 
