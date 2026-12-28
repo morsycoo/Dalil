@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const $ = (id) => document.getElementById(id);
+  const $ = (selector) => selector.startsWith(".") || selector.startsWith("#") ? document.querySelector(selector) : document.getElementById(selector);
   const state = {
     conversationId: null,
     conversations: [],
