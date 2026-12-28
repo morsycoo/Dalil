@@ -1015,3 +1015,41 @@
   init();
 })();
 
+
+
+// Keep conversation labels in sync when the language changes.
+(() => {
+  const syncDalilConversationLabels = () => {
+    const english = document.documentElement.lang === "en";
+    const titles = document.querySelectorAll("#current-title");
+    for (const title of titles) {
+      const value = title.textContent.trim();
+      if (value === "محادثة جديدة" || value === "New chat") {
+        title.textContent = english ? "New chat" : "محادثة جديدة";
+      }
+    }
+    const labels = {
+      "إعادة التسمية": "Rename",
+      "تثبيت المحادثة": "Pin conversation",
+      "إلغاء التثبيت": "Unpin conversation",
+      "حذف المحادثة": "Delete conversation"
+    };
+    const arabic = {
+      "Rename": "إعادة التسمية",
+      "Pin conversation": "تثبيت المحادثة",
+      "Unpin conversation": "إلغاء التثبيت",
+      "Delete conversation": "حذف المحادثة"
+    };
+    for (const button of document.querySelectorAll("button")) {
+      const value = button.textContent.trim();
+      const replacement = english ? labels[value] : arabic[value];
+      if (replacement) button.textContent = replacement;
+    }
+  };
+  new MutationObserver(syncDalilConversationLabels).observe(document.documentElement, {
+    subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["lang"]
+  });
+  syncDalilConversationLabels();
+})();
+
+// Dalil translation sync
