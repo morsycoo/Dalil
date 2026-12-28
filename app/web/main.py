@@ -142,7 +142,7 @@ class RequestBodyLimitMiddleware:
         await send({"type": "http.response.body", "body": body})
 
 
-async def run_sync_operation_to_completion(function, *args):
+async def run_sync_operation_to_completion(function, *args, **kwargs):
     """Run sync inference off-loop and keep ownership until its worker exits.
 
     Cancelling an asyncio task does not stop a worker thread. Shielding and
@@ -150,7 +150,7 @@ async def run_sync_operation_to_completion(function, *args):
     releasing conversation/global-generation locks while inference is still
     mutating the conversation.
     """
-    worker = asyncio.create_task(asyncio.to_thread(function, *args))
+    worker = asyncio.create_task(asyncio.to_thread(function, *args, **kwargs))
     try:
         return await asyncio.shield(worker)
     except asyncio.CancelledError:
