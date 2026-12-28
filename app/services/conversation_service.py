@@ -66,10 +66,20 @@ class ConversationService:
         messages: list[ConversationMessage] | None = None,
     ) -> GenerationRequest:
         """Build a generation request with consistent context settings."""
+        response_language = generation_options.pop("response_language", None)
         if messages is None:
             messages = self._conversation.get_messages()
         else:
             messages = list(messages)
+
+        if response_language in {"ar", "en"}:
+            instruction = (
+                "Respond in natural Arabic." if response_language == "ar"
+                else "Respond in English."
+            )
+            language_message = ConversationMessage(role="system", content=instruction)
+            insert_at = 1 if messages and messages[0].role == "system" else 0
+            messages.insert(insert_at, language_message)
 
         num_ctx = generation_options.get("num_ctx")
         if num_ctx is None:
@@ -331,3 +341,4 @@ class ConversationService:
 
         if "prompt" in generation_options:
             raise ValueError("The prompt must be generated from conversation messages.")
+
