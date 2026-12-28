@@ -1570,3 +1570,17 @@ html[dir="ltr"] .status-dot{margin:0 7px 0 0}
   .composer-area { padding: 4px 8px 8px !important; }
   .composer { min-height: 88px !important; padding: 8px 9px 7px !important; }
 }
+
+
+/* Fit the welcome card and composer on short desktop viewports at 90% zoom. */
+@media (min-width: 761px) and (max-height: 900px) {
+  .welcome { min-height: 0 !important; padding: 12px 20px 10px !important; margin: 8px auto 12px !important; }
+  .welcome-emblem { width: 40px !important; height: 40px !important; margin-bottom: 5px !important; }
+  .welcome-kicker { font-size: 11px !important; line-height: 1.25 !important; margin-bottom: 4px !important; }
+  .welcome h1 { font-size: clamp(22px, 2vw, 27px) !important; line-height: 1.15 !important; margin: 4px 0 !important; }
+  .welcome > p { font-size: 12px !important; line-height: 1.45 !important; margin: 5px 0 7px !important; }
+  .suggestions { margin-top: 5px !important; gap: 4px !important; }
+  .suggestions button { min-height: 30px !important; padding: 4px 9px !important; }
+}
+
+/* compact height for 90% zoom */
