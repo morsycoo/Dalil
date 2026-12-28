@@ -265,8 +265,8 @@ def run_regression(
 ) -> Path:
     """Run selected live cases and write a JSON report."""
 
-    if max_new_tokens is not None and not 1 <= max_new_tokens <= 512:
-        raise ValueError("max_new_tokens must be between 1 and 512.")
+    if max_new_tokens is not None and not 1 <= max_new_tokens <= 16384:
+        raise ValueError("max_new_tokens must be between 1 and 16384.")
 
     cases = _load_cases(dataset_path)
     cases_by_id = {case["id"]: case for case in cases}

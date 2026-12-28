@@ -56,6 +56,11 @@ def test_generation_request_with_explicit_options() -> None:
     assert request.keep_alive == "5m"
 
 
+def test_generation_request_accepts_groq_max_completion_tokens() -> None:
+    request = GenerationRequest(prompt="Explain briefly", max_new_tokens=16384)
+    assert request.max_new_tokens == 16384
+
+
 @pytest.mark.parametrize(
     "invalid_prompt",
     [
@@ -79,7 +84,7 @@ def test_invalid_prompts_are_rejected(
     ("field_name", "invalid_value"),
     [
         ("max_new_tokens", 0),
-        ("max_new_tokens", 513),
+        ("max_new_tokens", 16385),
         ("max_new_tokens", 1.5),
         ("num_ctx", 0),
         ("num_ctx", -1),

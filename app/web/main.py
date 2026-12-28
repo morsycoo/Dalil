@@ -364,13 +364,14 @@ def create_app(
                     for parsed in [parse_origin(item.strip())]
                     if parsed is not None
                 }
-                # In local mode, permit the app's own origin when no
-                # explicit allowlist is configured. Foreign origins remain blocked.
-                if not public_mode and not configured_origins.strip():
+                # Always permit the exact origin serving this request. This keeps
+                # same-origin browser calls working when a deployment's explicit
+                # allowlist is stale, while still rejecting every foreign origin.
+                if request_origin is not None:
                     same_origin = parse_origin(
                         f"{request.url.scheme}://{request.url.netloc}"
                     )
-                    if same_origin is not None:
+                    if same_origin is not None and request_origin == same_origin:
                         allowed_origins.add(same_origin)
 
                 if request_origin is None or request_origin not in allowed_origins:

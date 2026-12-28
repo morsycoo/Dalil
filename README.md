@@ -731,7 +731,7 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 | `KEEP_ALIVE` | `5m` | Ollama model retention hint. |
 | `THINK` | `false` | Thinking option where supported. |
 | `NUM_CTX` | `4096` | Configured context window. |
-| `MAX_NEW_TOKENS` | `512` | Maximum generation token budget. |
+| `MAX_NEW_TOKENS` | `512` | Default output budget; configurable up to Groq Qwen 3.8 27B's 16,384-token completion limit. Larger values require a correspondingly larger prompt/context budget and may increase latency and quota use. |
 | `TEMPERATURE` | `0.0` | Generation sampling temperature. |
 | `TOP_K` | unset | Optional top-k sampling setting. |
 | `TOP_P` | unset | Optional top-p sampling setting. |

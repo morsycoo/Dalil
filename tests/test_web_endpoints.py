@@ -422,6 +422,30 @@ def test_allowed_origin_can_create_session():
     assert response.status_code == 200
 
 
+def test_public_mode_allows_exact_same_origin_when_allowlist_is_stale(monkeypatch):
+    import app.web.main as web_main
+
+    class TestSessionManager(web_main.SessionManager):
+        def set_service_factory(self, service_factory):
+            self.service_factory = service_factory
+
+    monkeypatch.setattr(web_main, "UpstashSessionManager", TestSessionManager)
+    app, _ = make_app()
+    app.state.settings = RuntimeSettings(
+        public_mode=True,
+        cookie_secure=True,
+        allowed_origins="https://previous-demo.vercel.app",
+    )
+
+    with TestClient(app, base_url="https://daliil.vercel.app") as client:
+        response = client.post(
+            "/api/session",
+            headers={"Origin": "https://daliil.vercel.app"},
+        )
+
+    assert response.status_code == 200
+
+
 def test_request_without_origin_remains_supported():
     app, _ = make_app()
     with TestClient(app) as client:
