@@ -7,17 +7,19 @@ import json
 import logging
 import secrets
 import threading
+from io import BytesIO
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi import FastAPI, HTTPException, Query, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import ValidationError
+from pypdf import PdfReader
 
 from app.cli import (
     create_conversation_service_with_runtime,
@@ -50,7 +52,7 @@ ServiceFactory = Callable[..., tuple[Any, Any]]
 SESSION_COOKIE = "hadota_session"
 SESSION_MAX_AGE = 14400
 SESSION_CLEANUP_INTERVAL_SECONDS = 60
-DEFAULT_MAX_REQUEST_BODY_BYTES = 65536
+DEFAULT_MAX_REQUEST_BODY_BYTES = 1048576
 logger = logging.getLogger("dalil.web")
 
 
@@ -530,6 +532,59 @@ def create_app(
             )
 
         return SessionResponse(session_id=session.session_id)
+
+    @application.post("/api/documents/extract")
+    async def extract_uploaded_pdf(
+        request: Request,
+        filename: str = Query(min_length=1, max_length=200),
+    ):
+        """Extract selectable text from a small PDF for browser-side Document QA."""
+
+        session_id = get_session_id(request)
+        manager: SessionManager = request.app.state.session_manager
+        manager.get_session(session_id)
+
+        if not filename.lower().endswith(".pdf"):
+            return public_error(422, "Only PDF files can be extracted here.")
+
+        pdf_bytes = await request.body()
+        if not pdf_bytes:
+            return public_error(422, "The PDF file is empty.")
+        if len(pdf_bytes) > 1_048_576:
+            return public_error(413, "PDF files must be 1 MB or smaller.")
+        if not pdf_bytes.startswith(b"%PDF-"):
+            return public_error(422, "The uploaded file is not a valid PDF.")
+
+        try:
+            reader = PdfReader(BytesIO(pdf_bytes), strict=False)
+            if reader.is_encrypted:
+                return public_error(422, "Password-protected PDFs are not supported.")
+            if len(reader.pages) > 100:
+                return public_error(422, "PDF files are limited to 100 pages.")
+            page_texts = []
+            extracted_length = 0
+            for page in reader.pages:
+                page_text = page.extract_text() or ""
+                extracted_length += len(page_text)
+                if extracted_length > 12000:
+                    return public_error(
+                        422,
+                        "The extracted PDF text exceeds 12,000 characters.",
+                    )
+                page_texts.append(page_text)
+            extracted_text = "\n\n".join(page_texts).strip()
+        except Exception:
+            return public_error(422, "Could not extract text from this PDF.")
+
+        if not extracted_text:
+            return public_error(
+                422,
+                "This PDF has no selectable text. Scanned PDFs need OCR, which is not available.",
+            )
+        if len(extracted_text) > 12000:
+            return public_error(422, "The extracted PDF text exceeds 12,000 characters.")
+
+        return {"document_name": filename, "document_text": extracted_text}
 
     @application.post("/api/session/close")
     async def request_session_close(request: Request):

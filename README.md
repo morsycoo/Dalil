@@ -55,7 +55,7 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 | **Conversation storage** | Local sessions use the in-memory registry; public sessions use Upstash Redis with TTL. Public browser sessions are isolated per tab and expire automatically. |
 | **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |
 | **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
-| **Uploaded documents** | Hosted text Q&A accepts TXT and Markdown files, up to 12,000 combined characters |
+| **Uploaded documents** | Hosted Document QA accepts TXT, Markdown, and text-based PDF files (maximum 1 MB each; 12,000 combined extracted characters). Scanned PDFs requiring OCR are not supported. |
 | **Recorded RAG corpus baseline** | 6 source documents, 228 chunks, 228 embeddings in the original indexed baseline |
 | **Recorded evaluation** | Frozen 25-case dataset; retrieval metrics and selected answer/citation reviews |
 | **Verification status** | See [Verification and results](#verification-and-results) for the exact run and its Ollama availability limitation |
@@ -383,7 +383,7 @@ The web application includes bounded local-use controls for request sizes, sessi
 
 | Control | Documented default | Why it exists |
 |---|---:|---|
-| Maximum request body | `65,536` bytes (64 KiB) | Bounds incoming payload size, including chunked bodies. |
+| Maximum request body | `1,048,576` bytes (1 MiB) | Bounds incoming payload size, including uploaded PDFs and chunked bodies. |
 | Maximum message size | `4,000` characters | Limits per-message input. |
 | Active anonymous sessions | `25` | Bounds the in-memory session registry. |
 | Conversations per session | `5` | Limits temporary conversation state. |
@@ -530,7 +530,7 @@ These are observations from a small number of local runs, not latency guarantees
 
 A public deployment has not been verified, so this README does not publish a demo URL. The repository now has an optional Groq runtime selected with RUNTIME_PROVIDER=groq; GROQ_API_KEY must be stored as a Vercel secret environment variable, and GROQ_MODEL_NAME defaults to qwen/qwen3.8-27b. The key is never sent to the browser. The local Ollama path remains the default for local development.
 
-The hosted document mode accepts visitor-provided .txt and .md files, sends up to 12,000 combined characters as request context, and returns no indexed-source citation. This is separate from local indexed RAG, which keeps its Chroma retrieval and citation workflow. Browser speech recognition remains browser-managed and sends only the transcribed text to Dalil.
+The hosted document mode accepts visitor-provided .txt, .md, and text-based .pdf files. PDF bytes are sent to the backend for text extraction (up to 1 MB and 100 pages); the resulting combined text is capped at 12,000 characters and used as request context. Scanned PDFs that need OCR are not supported, and uploaded-text answers do not include indexed-source citations. This is separate from local indexed RAG, which keeps its Chroma retrieval and citation workflow. Browser speech recognition remains browser-managed and sends only the transcribed text to Dalil.
 
 Before making the hosted demo public, configure RUNTIME_PROVIDER=groq, GROQ_API_KEY, GROQ_MODEL_NAME, PUBLIC_MODE=true, COOKIE_SECURE=true, and the exact ALLOWED_ORIGINS for the deployed HTTPS hostname in Vercel. Groq lists qwen/qwen3.8-27b with a 131,072-token context and a 16,384-token max completion in its current model catalog; provider price and quota depend on the account and may change. Review the [Groq supported models and pricing](https://console.groq.com/docs/models) before enabling public traffic. Do not place the secret in Git or a client-side variable.
 
@@ -739,7 +739,7 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 | `PUBLIC_MODE` | `false` | Enables stricter public configuration validation; local mode is default. |
 | `COOKIE_SECURE` | `false` | Secure-cookie flag; public mode requires HTTPS and secure cookies. |
 | `ALLOWED_ORIGINS` | empty | Exact comma-separated origins; required and validated in public mode. |
-| `MAX_REQUEST_BODY_BYTES` | `65536` | Maximum HTTP body size. |
+| `MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum HTTP body size; uploaded PDF files are capped at 1 MB. |
 | `MAX_MESSAGE_CHARS` | `4000` | Maximum user message size. |
 | `MAX_ACTIVE_SESSIONS` | `25` | Maximum active anonymous sessions. |
 | `MAX_CONVERSATIONS_PER_SESSION` | `5` | Maximum conversations for one session. |

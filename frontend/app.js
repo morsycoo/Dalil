@@ -41,8 +41,8 @@
       currentTitle.textContent = t("newChat");
     }
     $("language-toggle").textContent = en ? "العربية" : "English"; $(".brand").setAttribute("aria-label", t("brand"));
-    $("document-input").parentElement.title = en ? "Attach text files" : "إرفاق ملفات نصية";
-    $("document-input").parentElement.setAttribute("aria-label", en ? "Attach text files" : "إرفاق ملفات نصية");
+    $("document-input").parentElement.title = en ? "Attach TXT, Markdown, or PDF files" : "إرفاق ملفات TXT أو Markdown أو PDF";
+    $("document-input").parentElement.setAttribute("aria-label", en ? "Attach TXT, Markdown, or PDF files" : "إرفاق ملفات TXT أو Markdown أو PDF");
     $("new-chat").innerHTML = '<span aria-hidden="true">+</span> ' + t("newChat"); $(".sidebar-heading").textContent=t("history"); $(".eyebrow").textContent=t("work"); $("topbar-badge").lastChild.textContent=" "+t("local");
     document.querySelectorAll(".welcome-kicker")[0].textContent=t("k1"); document.querySelectorAll(".welcome-kicker")[1].textContent=t("k2"); $(".welcome h1").innerHTML=t("h1")+"<br><span>"+t("h2")+"</span>"; $(".welcome > p").textContent=t("body"); $(".welcome > p").style.whiteSpace="pre-line";
     document.querySelectorAll(".suggestions button").forEach((b,i)=>{b.children[1].textContent=t("p")[i];b.dataset.prompt=t("q")[i];});
@@ -55,11 +55,28 @@
     state.documents = [];
     let total = 0;
     for (const file of files) {
-      if (!/\.(txt|md)$/i.test(file.name)) { showToast(state.language === "en" ? "Only .txt and .md files are supported." : "يدعم دليل ملفات النص TXT وMarkdown فقط."); continue; }
-      if (file.size > 48000) { showToast(state.language === "en" ? "A text file is too large. Choose a file under 48 KB." : "حجم الملف كبير. اختر ملفًا أقل من ٤٨ كيلوبايت."); continue; }
-      const text = await file.text();
+      if (!/\.(txt|md|pdf)$/i.test(file.name)) { showToast(state.language === "en" ? "Choose a .txt, .md, or text-based .pdf file." : "اختر ملف TXT أو Markdown أو PDF نصي."); continue; }
+      if (file.size > 1048576) { showToast(state.language === "en" ? "Each file must be 1 MB or smaller." : "يجب ألا يتجاوز حجم كل ملف ١ ميجابايت."); continue; }
+      let text;
+      try {
+        if (/\.pdf$/i.test(file.name)) {
+          const extracted = await api(`/api/documents/extract?filename=${encodeURIComponent(file.name)}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/pdf" },
+            body: await file.arrayBuffer()
+          });
+          text = extracted.document_text;
+        } else {
+          text = await file.text();
+        }
+      } catch (error) {
+        showToast(error.status === 413
+          ? (state.language === "en" ? "The PDF is larger than 1 MB." : "حجم ملف PDF أكبر من ١ ميجابايت.")
+          : (state.language === "en" ? "Could not read this file. Try a text-based PDF or TXT/Markdown file." : "تعذر قراءة الملف. جرّب PDF يحتوي على نص قابل للتحديد أو ملف TXT/Markdown."));
+        continue;
+      }
       total += text.length;
-      if (total > 12000) { state.documents = []; showToast(state.language === "en" ? "The combined text limit is 12,000 characters." : "الحد الإجمالي للنصوص المرفقة ١٢٬٠٠٠ حرف."); break; }
+      if (total > 12000) { state.documents = []; showToast(state.language === "en" ? "The combined extracted-text limit is 12,000 characters." : "الحد الإجمالي للنص المستخرج من الملفات ١٢٬٠٠٠ حرف."); break; }
       state.documents.push({name:file.name,text});
     }
     $("document-list").textContent = state.documents.map(item => item.name).join(" · ");
@@ -805,8 +822,8 @@
     const mode = retryOptions.mode || state.mode;
     if (mode === "document_qa" && state.documents.length === 0) {
       showToast(state.language === "en"
-        ? "Attach a .txt or .md file before asking about a document."
-        : "أرفق ملف TXT أو Markdown قبل سؤال المستندات.");
+        ? "Attach a .txt, .md, or text-based .pdf file before asking about a document."
+        : "أرفق ملف TXT أو Markdown أو PDF نصي قبل سؤال المستندات.");
       return;
     }
     if (

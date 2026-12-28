@@ -486,6 +486,52 @@ def test_public_sessions_are_isolated_even_when_browser_cookie_is_shared(monkeyp
     assert inaccessible.status_code == 404
 
 
+def test_public_pdf_text_extraction_uses_tab_session(monkeypatch):
+    import app.web.main as web_main
+
+    install_test_public_sessions(monkeypatch)
+
+    class FakePage:
+        def extract_text(self):
+            return "PDF document text for grounded question answering."
+
+    class FakeReader:
+        is_encrypted = False
+        pages = [FakePage()]
+
+        def __init__(self, stream, strict=False):
+            self.stream = stream
+
+    monkeypatch.setattr(web_main, "PdfReader", FakeReader)
+    app, _ = make_app()
+    app.state.settings = RuntimeSettings(
+        public_mode=True,
+        cookie_secure=True,
+        allowed_origins="https://daliil.vercel.app",
+    )
+
+    with TestClient(app, base_url="https://daliil.vercel.app") as client:
+        session = client.post(
+            "/api/session",
+            headers={"Origin": "https://daliil.vercel.app"},
+        ).json()
+        response = client.post(
+            "/api/documents/extract?filename=sample.pdf",
+            content=b"%PDF-test",
+            headers={
+                "Origin": "https://daliil.vercel.app",
+                "X-Dalil-Session": session["session_id"],
+                "Content-Type": "application/pdf",
+            },
+        )
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "document_name": "sample.pdf",
+        "document_text": "PDF document text for grounded question answering.",
+    }
+
+
 def test_request_without_origin_remains_supported():
     app, _ = make_app()
     with TestClient(app) as client:
@@ -705,7 +751,7 @@ def test_api_request_body_is_bounded():
     with TestClient(app) as client:
         response = client.post(
             "/api/session",
-            content=b"x" * 65537,
+                content=b"x" * 1048577,
             headers={"Content-Type": "application/octet-stream"},
         )
     assert response.status_code == 413
