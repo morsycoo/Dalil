@@ -49,7 +49,7 @@ SESSION_COOKIE = "hadota_session"
 SESSION_MAX_AGE = 14400
 SESSION_CLEANUP_INTERVAL_SECONDS = 60
 DEFAULT_MAX_REQUEST_BODY_BYTES = 65536
-logger = logging.getLogger("hadota.web")
+logger = logging.getLogger("dalil.web")
 
 
 class RequestBodyLimitMiddleware:
@@ -264,7 +264,7 @@ def create_app(
                 runtime.close()
 
     application = FastAPI(
-        title="HADOTA - Local AI Assistant",
+        title="DALIL - Local Knowledge Assistant",
         version="0.2.0",
         lifespan=lifespan,
         docs_url=None,
@@ -772,10 +772,17 @@ def create_app(
                         )
                         raise
                 else:
-                    result = await run_sync_operation_to_completion(
-                        entry.service.send_message,
-                        payload.content,
-                    )
+                    if payload.language == "en":
+                        result = await run_sync_operation_to_completion(
+                            entry.service.send_message,
+                            payload.content,
+                            response_language="en",
+                        )
+                    else:
+                        result = await run_sync_operation_to_completion(
+                            entry.service.send_message,
+                            payload.content,
+                        )
 
                     if not result.done:
                         return public_error(
@@ -837,3 +844,4 @@ def create_app(
 app = create_app(
     grounded_answer_service_factory=create_grounded_answer_service_with_runtime,
 )
+

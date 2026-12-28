@@ -46,6 +46,10 @@ class SendMessageRequest(StrictRequestModel):
         default="general_chat",
         description="Assistant mode for this message.",
     )
+    language: Literal["ar", "en"] = Field(
+        default="ar",
+        description="Preferred response language for this turn.",
+    )
 
     @field_validator("content", mode="before")
     @classmethod
@@ -88,4 +92,5 @@ class MessageResponse(BaseModel):
     title: str | None = None
     done: bool = True
     continuation_available: bool = False
+
 
