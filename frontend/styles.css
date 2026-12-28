@@ -57,7 +57,6 @@ button:focus-visible, textarea:focus-visible, a:focus-visible {
 .topbar-title { display: flex; flex-direction: column; gap: 3px; }
 .eyebrow { color: var(--gold); font-size: 11px; }
 .topbar-title strong { font-size: 15px; font-weight: 500; }
-.topbar-badge { color: var(--muted); font-size: 11px; }
 .transcript { width: 100%; max-width: 920px; margin: 0 auto; padding: 35px 30px 20px; flex: 1; }
 .welcome { max-width: 650px; margin: 7vh auto 35px; text-align: center; }
 .welcome-emblem { width: 61px; height: 61px; margin: 0 auto 24px; border-radius: 19px; font-size: 34px; }
@@ -460,14 +459,6 @@ body {
 .message-role,
 .message-actions button:hover {
   color: #56e4d2 !important;
-}
-
-.topbar-badge {
-  padding: 7px 12px;
-  border: 1px solid rgba(23, 211, 191, .32);
-  border-radius: 999px;
-  background: rgba(0, 160, 145, .1);
-  color: #b9f6ed !important;
 }
 
 .welcome {
