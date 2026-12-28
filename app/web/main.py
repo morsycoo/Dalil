@@ -43,6 +43,7 @@ from app.web.sessions import (
     SessionNotFoundError,
     SessionRateLimitError,
 )
+from app.web.upstash_sessions import UpstashSessionManager
 
 ServiceFactory = Callable[..., tuple[Any, Any]]
 
@@ -196,7 +197,12 @@ def create_app(
             else:
                 settings = getattr(application.state, "settings", None)
 
-            session_manager = SessionManager(
+            manager_type = (
+                UpstashSessionManager
+                if getattr(settings, "public_mode", False)
+                else SessionManager
+            )
+            session_manager = manager_type(
                 max_sessions=getattr(settings, "max_active_sessions", 25),
                 max_conversations_per_session=getattr(
                     settings, "max_conversations_per_session", 5
@@ -230,6 +236,11 @@ def create_app(
                     conversation_service_factory
                     if conversation_service_factory is not None
                     else lambda: service
+                )
+
+            if isinstance(session_manager, UpstashSessionManager):
+                session_manager.set_service_factory(
+                    application.state.create_conversation_service
                 )
 
             application.state.grounded_answer_service = (
