@@ -1516,3 +1516,34 @@ html[dir="ltr"] .new-chat span{margin:0 8px 0 0}
 html[dir="ltr"] .status-dot{margin:0 7px 0 0}
 @media(max-width:520px){.topbar-controls{gap:6px}.dictation-status{max-width:145px}.composer-actions{gap:5px}}
 
+
+
+/* Compact public demo layout */
+@media (min-width: 761px) {
+  .sidebar { width: 272px !important; flex-basis: 272px !important; padding: 20px 16px 16px !important; }
+  .transcript { max-width: 960px !important; padding-top: 22px !important; }
+  .welcome { min-height: 340px !important; margin-top: 18px !important; padding: 24px 24px 20px !important; }
+  .welcome-emblem { width: 56px !important; height: 56px !important; }
+  .welcome h1 { font-size: clamp(25px, 2.6vw, 34px) !important; }
+  .welcome > p { margin-bottom: 14px !important; }
+  .suggestions button { min-height: 40px !important; padding: 9px 12px !important; }
+  .messages { gap: 18px !important; }
+  .message.assistant .message-content { padding: 15px 18px !important; }
+  .composer-area { max-width: 960px !important; padding: 8px 24px 14px !important; }
+  .composer { min-height: 108px !important; padding: 12px 14px 10px !important; }
+  #message-input { min-height: 42px !important; max-height: 120px !important; }
+}
+@media (max-width: 760px) {
+  .topbar { min-height: 62px !important; padding: 9px 12px !important; }
+  .transcript { padding: 14px 12px 10px !important; }
+  .welcome { min-height: 0 !important; margin: 10px auto 16px !important; padding: 20px 14px 16px !important; }
+  .welcome h1 { font-size: clamp(24px, 7vw, 30px) !important; }
+  .welcome-emblem { width: 50px !important; height: 50px !important; margin-bottom: 10px !important; }
+  .welcome > p { margin: 10px 0 14px !important; }
+  .suggestions { margin-top: 12px !important; }
+  .suggestions button { min-height: 40px !important; padding: 8px 10px !important; }
+  .composer-area { padding: 6px 10px 10px !important; }
+  .composer { min-height: 98px !important; padding: 10px 11px 8px !important; }
+  #message-input { min-height: 38px !important; max-height: 100px !important; font-size: 14px !important; }
+  .message.assistant .message-content { padding: 12px 13px !important; }
+}
