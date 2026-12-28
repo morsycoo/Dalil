@@ -50,10 +50,10 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 | **Embedding model** | `intfloat/multilingual-e5-base`, pinned revision, 768-dimensional normalized vectors |
 | **Vector database** | Persistent ChromaDB collection using cosine distance |
 | **Backend** | Python 3.13, FastAPI, Pydantic, HTTPX, and modular RAG services |
-| **Frontend** | Semantic HTML, CSS, and vanilla JavaScript; Arabic RTL and English LTR content |
+| **Frontend** | Semantic HTML, CSS, and vanilla JavaScript; Arabic RTL and English LTR UI with a persistent language switch |
 | **Knowledge sources** | Local `.txt`, `.md`, and native-text `.pdf` documents in the documented ingestion path |
 | **Conversation storage** | Anonymous in-memory sessions; temporary and cleared on expiry or application restart |
-| **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |
+| **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |\n| **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
 | **Recorded RAG corpus baseline** | 6 source documents, 228 chunks, 228 embeddings in the original indexed baseline |
 | **Recorded evaluation** | Frozen 25-case dataset; retrieval metrics and selected answer/citation reviews |
 | **Verification status** | See [Verification and results](#verification-and-results) for the exact run and its Ollama availability limitation |
@@ -63,6 +63,8 @@ Counts, metrics, model tags, and test outcomes above describe recorded project s
 ---
 
 ## Live Demo
+
+> **Deployment status: not yet live.** The current repository runs with local Ollama. The Cloudflare Quick Tunnel used during development was temporary and is not a stable public demo URL. See [Public demo deployment status](#public-demo-deployment-status) for deployment constraints.
 
 ### Watch Dalil in Action
 
@@ -505,7 +507,7 @@ I reran `python -m pytest tests -q` in the project snapshot available for this R
 | Warnings | **28** | ChromaDB legacy embedding-function configuration deprecation warnings. |
 | Duration | **103.44 seconds** | Recorded wall-clock duration. |
 
-The three failures did not establish a code regression: the test process could not connect to the Ollama runtime. They are still recorded as failed/skipped-environment checks, not counted as passes. The companion RAG evaluation guide has a separate historical report of 909 passed and 28 warnings from a different run/snapshot; the counts must not be combined. Run the suite in the actual development environment with Ollama available to produce the release/current-checkout result.
+This is the maintainer-provided Windows/Python 3.13 run recorded for this project snapshot. It is historical evidence and was not rerun in this editing environment, which has read access to the GitHub repository but not the developer\u2019s D: drive or its Ollama process.
 
 ### Recorded local performance observations
 
@@ -521,6 +523,18 @@ The evaluation report recorded these results on one Windows development machine 
 These are observations from a small number of local runs, not latency guarantees or a controlled hardware benchmark.
 
 ---
+
+## Public demo deployment status
+
+A public deployment has not been verified, so this README does not publish a demo URL. Dalil's current server starts the local qwen3.8:27b model through Ollama and also initializes the local embedding model and Chroma collection for Document QA. A Vercel Function is not a drop-in host for that stack: the Hobby Python bundle limit is 500 MB and function memory is capped at 2 GB, while the configured local chat model alone is approximately 17 GB in the maintainer's environment. See [Vercel Python runtime limits](https://vercel.com/docs/functions/runtimes/python) and [Vercel Function limits](https://vercel.com/docs/functions/limitations).
+
+A free public deployment therefore needs a separate hosted inference provider and a server-side secret, plus deployment-specific resource checks. The Gemini Developer API documents a free tier, but its free-tier content may be used to improve Google's products; do not send confidential documents or sensitive prompts through that tier. See [Gemini API pricing and data use](https://ai.google.dev/gemini-api/docs/pricing). No provider key is committed to this repository. The local Ollama path remains the verified runtime path until a hosted provider is configured and the public deployment is tested end to end.
+
+### Bilingual interface and speech input
+
+The web interface supports Arabic (RTL) and English (LTR). The selected language is sent with each chat request and controls general-chat response language. Document QA follows the language of the user's question and grounds its answer in the indexed corpus.
+
+Speech dictation uses the browser's Web Speech Recognition API when available. It transcribes into the message field; the user can review or edit the text before sending. Dalil does not upload a recording to its backend. The browser or operating-system speech provider may process audio according to its own implementation and privacy settings. Unsupported browsers, denied permission, and empty recognition results leave the normal text-entry path available.
 
 ## Run locally
 
@@ -844,3 +858,4 @@ Dalil is released under the [MIT License](LICENSE).
 If this repository helped you learn something or inspired your own project, consider giving it a ⭐ on GitHub.
 
 </div>
+
