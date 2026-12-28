@@ -8,6 +8,7 @@
     busy: false,
     activeRequests: new Set(),
     sessionReady: false,
+    sessionId: null,
     closing: false,
     mode: "general_chat",
     language: (() => { try { return localStorage.getItem("dalil-language") === "en" ? "en" : "ar"; } catch (_) { return "ar"; } })(),
@@ -89,10 +90,16 @@
   }
 
   async function api(path, options = {}) {
+    let sessionId = state.sessionId;
+    if (!sessionId) {
+      try { sessionId = window.sessionStorage.getItem("dalil-tab-session-v1"); } catch (_) {}
+      if (sessionId) state.sessionId = sessionId;
+    }
     const response = await fetch(path, {
       credentials: "same-origin",
       ...options,
       headers: {
+        ...(sessionId ? { "X-Dalil-Session": sessionId } : {}),
         ...(options.body ? { "Content-Type": "application/json" } : {}),
         ...(options.headers || {})
       }
@@ -653,6 +660,11 @@
 
   async function ensureSession() {
     try {
+      state.sessionId = window.sessionStorage.getItem("dalil-tab-session-v1");
+    } catch (_) {
+      state.sessionId = null;
+    }
+    try {
       await api("/api/conversations");
       state.sessionReady = true;
       return;
@@ -660,7 +672,11 @@
       if (![401, 404].includes(error.status)) throw error;
     }
 
-    await api("/api/session", { method: "POST" });
+    const data = await api("/api/session", { method: "POST" });
+    state.sessionId = data.session_id || null;
+    if (state.sessionId) {
+      try { window.sessionStorage.setItem("dalil-tab-session-v1", state.sessionId); } catch (_) {}
+    }
     state.sessionReady = true;
   }
 
@@ -973,6 +989,8 @@
     try {
       await api("/api/session", { method: "DELETE" });
       state.sessionReady = false;
+      state.sessionId = null;
+      try { window.sessionStorage.removeItem("dalil-tab-session-v1"); } catch (_) {}
       state.conversationId = null;
       state.conversations = [];
       setSelectedMode("general_chat");
@@ -994,6 +1012,7 @@
       fetch("/api/session/close", {
         method: "POST",
         credentials: "same-origin",
+        headers: state.sessionId ? { "X-Dalil-Session": state.sessionId } : {},
         keepalive: true
       }).catch(() => {});
     }

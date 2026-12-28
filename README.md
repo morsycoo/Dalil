@@ -52,7 +52,7 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 | **Backend** | Python 3.13, FastAPI, Pydantic, HTTPX, and modular RAG services |
 | **Frontend** | Semantic HTML, CSS, and vanilla JavaScript; Arabic RTL and English LTR UI with a persistent language switch |
 | **Knowledge sources** | Local `.txt`, `.md`, and native-text `.pdf` documents in the documented ingestion path |
-| **Conversation storage** | Anonymous in-memory sessions; temporary and cleared on expiry or application restart |
+| **Conversation storage** | Local sessions use the in-memory registry; public sessions use Upstash Redis with TTL. Public browser sessions are isolated per tab and expire automatically. |
 | **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |
 | **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
 | **Uploaded documents** | Hosted text Q&A accepts TXT and Markdown files, up to 12,000 combined characters |
@@ -131,7 +131,7 @@ flowchart TB
     Q[Qwen model<br/>qwen3.8:27b]
 
     U --> UI
-    UI <-->|Same-origin HTTP + anonymous cookie| API
+    UI <-->|Same-origin HTTP + tab-scoped anonymous session token| API
     API --> MW --> SM --> MODE
     MODE -->|General Chat| CHAT --> CS
     MODE -->|Document QA| QA --> RET
@@ -197,7 +197,7 @@ flowchart TD
 - The documented launch uses `127.0.0.1:8000`; this binds the web application to the local machine.
 - FastAPI serves the UI and API from one origin. The browser does not send model requests directly to Ollama.
 - Ollama normally listens on local port `11434`; that port must not be published directly to the public internet.
-- Conversation/session state is anonymous and in memory. Expiration, session termination, or server restart removes it.
+- Conversation/session state is anonymous and temporary. Local mode keeps it in memory; public mode persists it in Upstash Redis until the configured TTL expires. The hosted frontend stores an opaque session token in `sessionStorage`, so a new tab receives a separate session instead of reusing another tab's conversation list.
 - Source files, processed JSONL records, embedding archives, ChromaDB files, and generated evaluation reports have separate roles and lifecycles.
 - The original 228-record index and the later development database containing one extra identity record are different snapshots. The identity addition was not represented in the original processed chunks/embedding manifest.
 - The browser uses a completed-response request/response path. Runtime/service-level streaming support does not mean that browser SSE/fetch streaming is implemented.
@@ -221,7 +221,7 @@ flowchart TD
 - Rename, pin/unpin, and delete conversations from the conversation list.
 - Clicking the Dalil brand returns to the home/welcome view without implicitly creating another chat.
 - Deleting the active conversation returns to the welcome view; a new conversation can be created when the user sends a message or chooses New Chat.
-- Conversation ownership is enforced server-side through the anonymous session.
+- Conversation ownership is enforced server-side through the anonymous session. In hosted mode, each tab sends its own opaque session token; the shared browser cookie is not used to select public sessions.
 
 Title editing and pin state are browser-side convenience features; they are not a cloud account system or persistent cross-device conversation database.
 

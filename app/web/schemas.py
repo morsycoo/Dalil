@@ -69,6 +69,7 @@ class SessionResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     status: str = "ok"
+    session_id: str | None = None
 
 
 class ConversationResponse(BaseModel):

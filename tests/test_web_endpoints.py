@@ -35,12 +35,23 @@ def make_app():
     return create_app(make_service_factory(runtime, service)), service
 
 
+def install_test_public_sessions(monkeypatch):
+    import app.web.main as web_main
+
+    class TestSessionManager(web_main.SessionManager):
+        def set_service_factory(self, service_factory):
+            self.service_factory = service_factory
+
+    monkeypatch.setattr(web_main, "UpstashSessionManager", TestSessionManager)
+
+
 def test_create_session_sets_http_only_cookie():
     app, _ = make_app()
     with TestClient(app) as client:
         response = client.post("/api/session")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    assert response.json()["status"] == "ok"
+    assert response.json()["session_id"]
     cookie = response.headers.get("set-cookie", "").lower()
     assert "httponly" in cookie
     assert "samesite=lax" in cookie
@@ -423,13 +434,7 @@ def test_allowed_origin_can_create_session():
 
 
 def test_public_mode_allows_exact_same_origin_when_allowlist_is_stale(monkeypatch):
-    import app.web.main as web_main
-
-    class TestSessionManager(web_main.SessionManager):
-        def set_service_factory(self, service_factory):
-            self.service_factory = service_factory
-
-    monkeypatch.setattr(web_main, "UpstashSessionManager", TestSessionManager)
+    install_test_public_sessions(monkeypatch)
     app, _ = make_app()
     app.state.settings = RuntimeSettings(
         public_mode=True,
@@ -446,6 +451,41 @@ def test_public_mode_allows_exact_same_origin_when_allowlist_is_stale(monkeypatc
     assert response.status_code == 200
 
 
+def test_public_sessions_are_isolated_even_when_browser_cookie_is_shared(monkeypatch):
+    install_test_public_sessions(monkeypatch)
+    app, _ = make_app()
+    app.state.settings = RuntimeSettings(
+        public_mode=True,
+        cookie_secure=True,
+        allowed_origins="https://daliil.vercel.app",
+    )
+    headers = {"Origin": "https://daliil.vercel.app"}
+
+    with TestClient(app, base_url="https://daliil.vercel.app") as first:
+        first_session = first.post("/api/session", headers=headers).json()["session_id"]
+        first_headers = {**headers, "X-Dalil-Session": first_session}
+        created = first.post("/api/conversations", headers=first_headers, json={})
+        first_conversation_id = created.json()["conversation_id"]
+
+        with TestClient(app, base_url="https://daliil.vercel.app") as second:
+            second_session = second.post("/api/session", headers=headers).json()["session_id"]
+            second_headers = {**headers, "X-Dalil-Session": second_session}
+            second_list = second.get("/api/conversations", headers=second_headers)
+            no_tab_token = second.get(
+                "/api/conversations",
+                headers={**headers, "Cookie": f"hadota_session={first_session}"},
+            )
+            inaccessible = second.get(
+                f"/api/conversations/{first_conversation_id}",
+                headers=second_headers,
+            )
+
+    assert first_session != second_session
+    assert second_list.json()["conversations"] == []
+    assert no_tab_token.status_code == 401
+    assert inaccessible.status_code == 404
+
+
 def test_request_without_origin_remains_supported():
     app, _ = make_app()
     with TestClient(app) as client:
@@ -456,7 +496,8 @@ def test_request_without_origin_remains_supported():
 from urllib.parse import urlsplit
 
 
-def test_public_mode_requires_origin_header():
+def test_public_mode_requires_origin_header(monkeypatch):
+    install_test_public_sessions(monkeypatch)
     app, _ = make_app()
     app.state.settings = RuntimeSettings(
         public_mode=True,
@@ -562,6 +603,8 @@ def test_public_mode_starts_with_secure_settings(monkeypatch) -> None:
     """Allow startup when public-mode security settings are valid."""
 
     import app.web.main as web_main
+
+    install_test_public_sessions(monkeypatch)
 
     runtime = make_runtime()
     service = make_service()

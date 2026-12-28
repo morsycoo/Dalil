@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -383,11 +383,15 @@ def create_app(
         return await call_next(request)
 
     def get_session_id(request: Request) -> str:
-        session_id = request.cookies.get(SESSION_COOKIE)
+        session_id = request.headers.get("x-dalil-session")
+        settings = getattr(request.app.state, "settings", None)
+
+        # Public browser sessions are scoped to one tab through sessionStorage.
+        # Ignore the shared browser cookie when the tab has no session token.
+        if not session_id and not getattr(settings, "public_mode", False):
+            session_id = request.cookies.get(SESSION_COOKIE)
 
         if not session_id:
-            from fastapi import HTTPException
-
             raise HTTPException(
                 status_code=401,
                 detail="A valid session is required.",
@@ -514,21 +518,18 @@ def create_app(
             return public_error(429, "The session limit has been reached.")
 
         settings = getattr(request.app.state, "settings", None)
-        response.set_cookie(
-            key=SESSION_COOKIE,
-            value=session.session_id,
-            max_age=getattr(settings, "session_absolute_ttl_seconds", SESSION_MAX_AGE),
-            httponly=True,
-            secure=getattr(
-                getattr(request.app.state, "settings", None),
-                "cookie_secure",
-                False,
-            ),
-            samesite="lax",
-            path="/",
-        )
+        if not getattr(settings, "public_mode", False):
+            response.set_cookie(
+                key=SESSION_COOKIE,
+                value=session.session_id,
+                max_age=getattr(settings, "session_absolute_ttl_seconds", SESSION_MAX_AGE),
+                httponly=True,
+                secure=getattr(settings, "cookie_secure", False),
+                samesite="lax",
+                path="/",
+            )
 
-        return SessionResponse()
+        return SessionResponse(session_id=session.session_id)
 
     @application.post("/api/session/close")
     async def request_session_close(request: Request):
@@ -543,7 +544,10 @@ def create_app(
         """Delete the current session and clear its cookie."""
 
         manager: SessionManager = request.app.state.session_manager
-        session_id = request.cookies.get(SESSION_COOKIE)
+        try:
+            session_id = get_session_id(request)
+        except HTTPException:
+            session_id = None
 
         if session_id:
             await asyncio.to_thread(manager.delete_session, session_id)
