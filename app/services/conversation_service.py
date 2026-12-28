@@ -77,9 +77,16 @@ class ConversationService:
                 "Respond in natural Arabic." if response_language == "ar"
                 else "Respond in English."
             )
-            language_message = ConversationMessage(role="system", content=instruction)
-            insert_at = 1 if messages and messages[0].role == "system" else 0
-            messages.insert(insert_at, language_message)
+            if messages and messages[0].role == "system":
+                system_message = messages[0]
+                messages[0] = system_message.model_copy(
+                    update={"content": f"{system_message.content}\n{instruction}"}
+                )
+            else:
+                messages.insert(
+                    0,
+                    ConversationMessage(role="system", content=instruction),
+                )
 
         num_ctx = generation_options.get("num_ctx")
         if num_ctx is None:
