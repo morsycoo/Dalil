@@ -4,11 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#111318">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <meta name="description" content="دليل — مساعد معرفة محلي يجيب عن أسئلتك بالاستناد إلى مستنداتك">
   <title>دليل | Dalil — Local Knowledge Assistant</title>
   <link rel="stylesheet" href="/styles.css">
-  <script src="/vendor/node_modules/marked/lib/marked.umd.js" defer></script>
-  <script src="/vendor/node_modules/dompurify/dist/purify.min.js" defer></script>
   <script src="/app.js" defer></script>
 </head>
 <body>
@@ -63,7 +62,7 @@
           <span class="eyebrow">مساحة العمل</span>
           <strong id="current-title">محادثة جديدة</strong>
         </div>
-        <span class="topbar-badge"><span class="status-dot"></span> محلي</span>
+        <div class="topbar-controls"><button id="language-toggle" class="language-toggle" type="button">English</button><span class="topbar-badge" id="topbar-badge"><span class="status-dot"></span> محلي</span></div>
       </header>
 
       <section id="transcript" class="transcript"
@@ -130,17 +129,19 @@
           <textarea id="message-input" rows="1" maxlength="4000"
                     placeholder="اكتب رسالتك هنا..." required></textarea>
           <div class="composer-bottom">
-            <span>Enter للإرسال · Shift + Enter لسطر جديد</span>
+            <span id="composer-hint">Enter للإرسال · Shift + Enter لسطر جديد</span>
+            <div class="composer-actions"><span id="dictation-status" class="dictation-status" role="status" aria-live="polite"></span><button id="dictation-button" class="dictation-button" type="button" aria-label="إملاء صوتي" title="إملاء صوتي">🎙</button>
             <button id="send-button" class="send-button" type="submit"
                     aria-label="إرسال الرسالة">
               <span id="send-label">إرسال</span><span aria-hidden="true">?</span>
-            </button>
+            </button></div>
           </div>
         </form>
-        <p class="privacy-note">المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق.</p>
+        <p id="privacy-note" class="privacy-note">المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة. الإملاء يتحول إلى نص عبر خدمة التعرف الصوتي في المتصفح؛ قد يعالج المتصفح الصوت وفق إعداداته، ولا يرفعه تطبيق دليل إلى خادمه.</p>
       </section>
     </main>
   </div>
   <div id="toast" class="toast" role="status" hidden></div>
 </body>
 </html>
+

@@ -9,7 +9,9 @@
     activeRequests: new Set(),
     sessionReady: false,
     closing: false,
-    mode: "general_chat"
+    mode: "general_chat",
+    language: (() => { try { return localStorage.getItem("dalil-language") === "en" ? "en" : "ar"; } catch (_) { return "ar"; } })(),
+    recognition: null
   };
 
   const transcript = $("transcript");
@@ -24,6 +26,31 @@
   );
   let toastTimer;
   let navigationVersion = 0;
+
+  const ui = {
+    ar: {brand:"دليل — مساعد المعرفة المحلي",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",local:"محلي",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الإملاء يتحول إلى نص عبر المتصفح وقد يعالج الصوت وفق إعداداته؛ لا يرفعه دليل إلى خادمه.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال"},
+    en: {brand:"Dalil — Local Knowledge Assistant",newChat:"New chat",history:"Your conversations",work:"Workspace",local:"Local",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings to its server.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect"}
+  };
+  const t = key => (ui[state.language] || ui.ar)[key];
+  function applyLanguage() {
+    const en = state.language === "en"; document.documentElement.lang = state.language; document.documentElement.dir = en ? "ltr" : "rtl";
+    $("language-toggle").textContent = en ? "العربية" : "English"; $(".brand").setAttribute("aria-label", t("brand"));
+    $("new-chat").innerHTML = '<span aria-hidden="true">+</span> ' + t("newChat"); $(".sidebar-heading").textContent=t("history"); $(".eyebrow").textContent=t("work"); $("topbar-badge").lastChild.textContent=" "+t("local");
+    document.querySelectorAll(".welcome-kicker")[0].textContent=t("k1"); document.querySelectorAll(".welcome-kicker")[1].textContent=t("k2"); $(".welcome h1").innerHTML=t("h1")+"<br><span>"+t("h2")+"</span>"; $(".welcome > p").textContent=t("body"); $(".welcome > p").style.whiteSpace="pre-line";
+    document.querySelectorAll(".suggestions button").forEach((b,i)=>{b.children[1].textContent=t("p")[i];b.dataset.prompt=t("q")[i];});
+    modeInputs.forEach(x=>x.nextElementSibling.textContent=x.value==="general_chat"?t("general"):t("docs")); input.placeholder=t("placeholder"); $("send-label").textContent=t("send"); $("composer-hint").textContent=t("hint"); $("privacy-note").textContent=t("privacy"); $("dictation-button").title=t("mic"); $("dictation-button").setAttribute("aria-label",t("mic"));
+    $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
+  }
+  $("language-toggle").addEventListener("click",()=>{state.language=state.language==="ar"?"en":"ar";applyLanguage();});
+  $("dictation-button").addEventListener("click",()=>{
+    const Api=window.SpeechRecognition||window.webkitSpeechRecognition; if(!Api){showToast(t("unsupported"));return;} if(state.recognition){state.recognition.stop();return;}
+    const rec=new Api();state.recognition=rec;rec.lang=state.language==="ar"?"ar-EG":"en-US";rec.continuous=false;rec.interimResults=false;
+    rec.onstart=()=>{$("dictation-button").classList.add("recording");$("dictation-status").textContent=t("listening");};
+    rec.onresult=e=>{const words=Array.from(e.results||[]).map(r=>r[0]?.transcript||"").join(" ").trim();if(!words){showToast(t("none"));return;}input.value=[input.value.trim(),words].filter(Boolean).join(" ");resizeInput();input.focus();$("dictation-status").textContent=t("inserted");};
+    rec.onerror=e=>showToast(e.error==="not-allowed"||e.error==="service-not-allowed"?t("denied"):t("none"));
+    rec.onend=()=>{state.recognition=null;$("dictation-button").classList.remove("recording");if($("dictation-status").textContent===t("listening"))$("dictation-status").textContent="";};
+    try{rec.start();}catch(_){state.recognition=null;showToast(t("denied"));}
+  });
 
   function setSelectedMode(mode) {
     state.mode = mode === "document_qa" ? "document_qa" : "general_chat";
@@ -68,7 +95,9 @@
 
   function setConnection(connected, label) {
     $("connection-dot").classList.toggle("offline", !connected);
-    $("connection-label").textContent = label;
+    $("connection-label").textContent = state.language === "en"
+      ? (connected ? "Ready" : "Disconnected")
+      : (connected ? "جاهز" : "غير متصل");
   }
 
   function showNotice(message) {
@@ -263,7 +292,7 @@
 
     const label = document.createElement("div");
     label.className = "message-role";
-    label.textContent = role === "user" ? "\u0623\u0646\u062a" : "دليل";
+    label.textContent = role === "user" ? (state.language === "en" ? "You" : "أنت") : (state.language === "en" ? "Dalil" : "دليل");
     article.appendChild(label);
 
     if (options.mode) article.dataset.mode = options.mode;
@@ -271,7 +300,7 @@
     if (role === "assistant" && options.mode === "document_qa") {
       const modeLabel = document.createElement("div");
       modeLabel.className = "message-mode";
-      modeLabel.textContent = "إجابة من المستندات";
+      modeLabel.textContent = state.language === "en" ? "Document answer" : "إجابة من المستندات";
       article.appendChild(modeLabel);
 
       if (options.status === "insufficient_evidence") {
@@ -301,10 +330,10 @@
     ) {
       const citationSection = document.createElement("section");
       citationSection.className = "message-citations";
-      citationSection.setAttribute("aria-label", "المصادر المستخدمة");
+      citationSection.setAttribute("aria-label", state.language === "en" ? "Sources used" : "المصادر المستخدمة");
 
       const citationHeading = document.createElement("h3");
-      citationHeading.textContent = "المصادر";
+      citationHeading.textContent = state.language === "en" ? "Sources" : "المصادر";
       citationSection.appendChild(citationHeading);
 
       const citationList = document.createElement("ul");
@@ -313,7 +342,7 @@
 
         const evidenceId = document.createElement("strong");
         evidenceId.className = "citation-evidence";
-        evidenceId.textContent = citation.evidence_id || "Evidence";
+        evidenceId.textContent = citation.evidence_id || (state.language === "en" ? "Evidence" : "دليل");
         item.appendChild(evidenceId);
 
         const fileName = document.createElement("span");
@@ -337,7 +366,7 @@
 
     if (options.pending) {
       body.classList.add("pending");
-      body.textContent = "\u062c\u0627\u0631\u064d \u062a\u062c\u0647\u064a\u0632 \u0627\u0644\u0631\u062f...";
+      body.textContent = state.language === "en" ? "Preparing response..." : "جارٍ تجهيز الرد...";
       article.dataset.pending = "true";
     }
 
@@ -346,13 +375,13 @@
       actions.className = "message-actions";
       const copy = document.createElement("button");
       copy.type = "button";
-      copy.textContent = "\u0646\u0633\u062e \u0627\u0644\u0646\u0635";
+      copy.textContent = state.language === "en" ? "Copy text" : "نسخ النص";
       copy.addEventListener("click", async () => {
         try {
           await navigator.clipboard.writeText(content);
-          showToast("\u062a\u0645 \u0646\u0633\u062e \u0627\u0644\u0646\u0635.");
+          showToast(state.language === "en" ? "Text copied." : "تم نسخ النص.");
         } catch (_) {
-          showToast("\u062a\u0639\u0630\u0631 \u0627\u0644\u0646\u0633\u062e. \u064a\u0645\u0643\u0646\u0643 \u062a\u062d\u062f\u064a\u062f \u0627\u0644\u0646\u0635 \u0648\u0646\u0633\u062e\u0647 \u064a\u062f\u0648\u064a\u064b\u0627.");
+          showToast(state.language === "en" ? "Could not copy. Select and copy manually." : "تعذر النسخ. يمكنك تحديد النص ونسخه يدويًا.");
         }
       });
       actions.appendChild(copy);
@@ -361,7 +390,7 @@
         const continueButton = document.createElement("button");
         continueButton.type = "button";
         continueButton.className = "continue-answer-button";
-        continueButton.textContent = "\u0643\u0645\u0651\u0644 \u0627\u0644\u0625\u062c\u0627\u0628\u0629";
+        continueButton.textContent = state.language === "en" ? "Continue answer" : "كمّل الإجابة";
         continueButton.addEventListener("click", () => {
           continueMessage(article, continueButton);
         });
@@ -416,12 +445,12 @@
   function renameConversation(item) {
     const id = item.conversation_id;
     const currentTitle = getConversationTitle(id, item.title);
-    const nextTitle = window.prompt("اكتب الاسم الجديد للمحادثة:", currentTitle);
+    const nextTitle = window.prompt(state.language === "en" ? "Enter the new conversation name:" : "اكتب الاسم الجديد للمحادثة:", currentTitle);
     if (nextTitle === null) return;
 
     const title = nextTitle.trim();
     if (!title) {
-      showToast("اسم المحادثة لا يمكن أن يكون فارغًا.");
+      showToast(state.language === "en" ? "The conversation name cannot be empty." : "اسم المحادثة لا يمكن أن يكون فارغًا.");
       return;
     }
 
@@ -445,7 +474,7 @@
     if (!saveConversationPreferences(preferences)) return;
 
     renderConversationList();
-    showToast(pinned ? "تم تثبيت المحادثة." : "تم إلغاء تثبيت المحادثة.");
+    showToast(state.language === "en" ? (pinned ? "Conversation pinned." : "Conversation unpinned.") : (pinned ? "تم تثبيت المحادثة." : "تم إلغاء تثبيت المحادثة."));
   }
 
   async function deleteConversationFromList(item) {
@@ -552,12 +581,12 @@
         menu.appendChild(button);
       };
 
-      addAction("rename", "إعادة التسمية");
+      addAction("rename", state.language === "en" ? "Rename" : "إعادة التسمية");
       addAction(
         "pin",
-        preference.pinned === true ? "إلغاء التثبيت" : "تثبيت المحادثة"
+        preference.pinned === true ? (state.language === "en" ? "Unpin conversation" : "إلغاء التثبيت") : (state.language === "en" ? "Pin conversation" : "تثبيت المحادثة")
       );
-      addAction("delete", "حذف المحادثة", true);
+      addAction("delete", state.language === "en" ? "Delete conversation" : "حذف المحادثة", true);
 
       menuButton.addEventListener("click", (event) => {
         event.stopPropagation();
@@ -700,7 +729,7 @@
           renderMessageContent(body, data.content || "");
 
           if (data.continuation_available === true) {
-            button.textContent = "\u0643\u0645\u0651\u0644 \u0627\u0644\u0625\u062c\u0627\u0628\u0629";
+            button.textContent = state.language === "en" ? "Continue answer" : "كمّل الإجابة";
             button.disabled = false;
           } else {
             button.remove();
@@ -767,7 +796,7 @@
         `/api/conversations/${encodeURIComponent(conversationId)}/messages`,
         {
           method: "POST",
-          body: JSON.stringify({ content, mode })
+          body: JSON.stringify({ content, mode, language: state.language })
         }
       );
 
@@ -786,7 +815,7 @@
           status: data.status,
           citations: data.citations
         });
-        setConnection(true, "\u062c\u0627\u0647\u0632");
+        setConnection(true, state.language === "en" ? "Ready" : "جاهز");
       } else {
         addMessage(
           "assistant",
@@ -811,7 +840,7 @@
       const retry = document.createElement("button");
       retry.type = "button";
       retry.className = "text-button";
-      retry.textContent = "\u0625\u0639\u0627\u062f\u0629 \u0627\u0644\u0645\u062d\u0627\u0648\u0644\u0629";
+      retry.textContent = state.language === "en" ? "Retry" : "إعادة المحاولة";
       retry.addEventListener("click", () => {
         failed.remove();
         sendMessage(content, {
@@ -836,15 +865,14 @@
 
   function handleError(error, fallback) {
     const message = error.status === 429
-      ? "\u062a\u062c\u0627\u0648\u0632\u062a \u062d\u062f\u0648\u062f \u0627\u0644\u0637\u0644\u0628\u0627\u062a. \u0627\u0646\u062a\u0638\u0631 \u0642\u0644\u064a\u0644\u064b\u0627 \u062b\u0645 \u062d\u0627\u0648\u0644 \u0645\u062c\u062f\u062f\u064b\u0627."
+      ? (state.language === "en" ? "Request limit reached. Wait a moment and try again." : "تجاوزت حدود الطلبات. انتظر قليلًا ثم حاول مجددًا.")
       : error.status === 503
-        ? "\u0627\u0644\u062e\u062f\u0645\u0629 \u063a\u064a\u0631 \u0645\u062a\u0627\u062d\u0629. \u062a\u0623\u0643\u062f \u0645\u0646 \u0623\u0646 \u0627\u0644\u0646\u0645\u0648\u0630\u062c \u064a\u0639\u0645\u0644 \u0628\u0634\u0643\u0644 \u0635\u062d\u064a\u062d."
+        ? (state.language === "en" ? "The service is unavailable. Check that the model is running." : "الخدمة غير متاحة. تأكد من أن النموذج يعمل بشكل صحيح.")
         : error.status === 401 || error.status === 404
-          ? "\u062a\u0639\u0630\u0631 \u0627\u0644\u0648\u0635\u0648\u0644 \u0644\u0644\u0645\u062d\u062a\u0648\u0649. \u062d\u0627\u0648\u0644 \u0628\u062f\u0621 \u0645\u062d\u0627\u062f\u062b\u0629 \u062c\u062f\u064a\u062f\u0629."
+          ? (state.language === "en" ? "Could not access this conversation. Try starting a new chat." : "تعذر الوصول للمحتوى. حاول بدء محادثة جديدة.")
           : fallback;
-
     showNotice(message);
-    setConnection(false, "\u063a\u064a\u0631 \u0645\u062a\u0635\u0644");
+    setConnection(false, "");
     showToast(message);
   }
 
@@ -906,7 +934,7 @@
 
   $("end-session").addEventListener("click", async () => {
     if (state.activeRequests.size > 0 || state.closing) return;
-    if (!confirm("\u0647\u0644 \u062a\u0631\u064a\u062f \u0625\u0646\u0647\u0627\u0621 \u0627\u0644\u062c\u0644\u0633\u0629 \u0648\u062d\u0630\u0641 \u0627\u0644\u0645\u062d\u0627\u062f\u062b\u0627\u062a \u0627\u0644\u0645\u0624\u0642\u062a\u0629\u061f")) return;
+    if (!confirm(state.language === "en" ? "End this session and delete its temporary conversations?" : "هل تريد إنهاء الجلسة وحذف المحادثات المؤقتة؟")) return;
 
     state.closing = true;
     try {
@@ -954,5 +982,7 @@
     }
   }
 
+  applyLanguage();
   init();
 })();
+

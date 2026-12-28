@@ -1483,3 +1483,18 @@ body {
   margin-bottom: 0;
   overflow-y: auto;
 }
+
+
+/* Public bilingual controls and browser speech dictation */
+.topbar-controls{display:flex;align-items:center;gap:12px}
+.language-toggle,.dictation-button{border:1px solid var(--line);border-radius:10px;background:var(--panel-soft);color:var(--text);padding:8px 12px;min-height:40px}
+.language-toggle:hover,.dictation-button:hover{border-color:var(--gold)}
+.composer-actions{display:flex;align-items:center;gap:8px}
+.dictation-button{width:42px;padding:6px}
+.dictation-button.recording{border-color:#e66b69;color:#ff928c;box-shadow:0 0 0 3px #e66b6922}
+.dictation-status{color:var(--muted);font-size:11px;max-width:220px}
+html[dir="ltr"] .conversation-item,html[dir="ltr"] .text-button{text-align:left}
+html[dir="ltr"] .new-chat span{margin:0 8px 0 0}
+html[dir="ltr"] .status-dot{margin:0 7px 0 0}
+@media(max-width:520px){.topbar-controls{gap:6px}.dictation-status{max-width:145px}.composer-actions{gap:5px}}
+
