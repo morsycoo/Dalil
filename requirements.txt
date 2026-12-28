@@ -1,14 +1,8 @@
-# Dalil runtime dependencies
+# Lightweight dependencies for the Groq-backed Vercel web demo.
+# Local RAG indexing and Ollama development dependencies live in requirements-local.txt.
 fastapi>=0.115,<1.0
 uvicorn[standard]>=0.30,<1.0
 httpx>=0.27,<1.0
 pydantic>=2.8,<3.0
 python-dotenv>=1.0,<2.0
-tokenizers>=0.20,<1.0
 jsonschema>=4.23,<5.0
-pymupdf>=1.25,<2.0
-
-# Embedding generation and persistent semantic search
-numpy>=1.26,<3.0
-sentence-transformers>=3.0,<6.0
-chromadb>=0.6,<2.0
