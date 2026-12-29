@@ -42,9 +42,9 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 
 | | Project detail |
 |---|---|
-| **Product** | دليل — Dalil Local Knowledge Assistant |
+| **Product** | DALIL \| دليل — Bilingual RAG Knowledge Assistant |
 | **Meaning** | Arabic: guide, guide/person who leads, or evidence according to context |
-| **Experience** | Arabic/English General Chat, indexed local Document QA, and uploaded-text Q&A in hosted mode |
+| **Experience** | Arabic/English General Chat, indexed local Document QA, and hosted Q&A over uploaded text, PDFs, and images |
 | **Web application** | FastAPI + Uvicorn, serving the frontend and API on one origin |
 | **Inference runtime** | Ollama for local inference; optional Groq OpenAI-compatible API for hosted inference |
 | **Recorded chat model** | `qwen3.8:27b` — a 27-billion-parameter model in the recorded setup |
@@ -56,7 +56,7 @@ The application grew from the existing **HADOTA (حَدُّوتَة)** local cha
 | **Conversation storage** | Local sessions use the in-memory registry; public sessions use Upstash Redis with TTL. Public browser sessions are isolated per tab and expire automatically. |
 | **Web response mode** | Non-streaming browser request/response; lower runtime layers support streaming |
 | **Voice input** | Browser speech recognition fills the message box; audio is not uploaded to Dalil, and the user reviews/sends the resulting text |
-| **Uploaded documents** | Hosted Document QA accepts TXT, Markdown, and text-based PDF files (maximum 1 MB each; 12,000 combined extracted characters). Scanned PDFs requiring OCR are not supported. |
+| **Uploaded inputs** | Hosted Document QA accepts TXT, Markdown, text-based PDF files (up to 1 MB each; 12,000 combined extracted characters), and up to 3 JPEG/PNG/WebP/GIF images per request. Images are resized/compressed in the browser to fit the 1 MiB API request bound. Scanned PDFs requiring OCR are not supported. |
 | **Recorded RAG corpus baseline** | 6 source documents, 228 chunks, 228 embeddings in the original indexed baseline |
 | **Recorded evaluation** | Frozen 25-case dataset; retrieval metrics and selected answer/citation reviews |
 | **Verification status** | See [Verification and results](#verification-and-results) for the exact run and its Ollama availability limitation |
@@ -71,7 +71,7 @@ Counts, metrics, model tags, and test outcomes above describe recorded project s
 
 The hosted app uses Groq with `qwen/qwen3.8-27b`; the local app continues to use Ollama by default. The Groq API key stays in server-side Vercel environment variables. Public sessions are anonymous, temporary, isolated per browser tab, and stored in Upstash Redis until expiry.
 
-Hosted Document QA accepts `.txt`, `.md`, and text-based `.pdf` files. PDFs are limited to 1 MB and 100 pages; all attached/extracted text is limited to 12,000 characters. Scanned PDFs that need OCR are not supported. Hosted answers use text supplied with the question; they do not query the local ChromaDB collection or return indexed-corpus citations.
+Hosted Document QA accepts `.txt`, `.md`, text-based `.pdf`, and common raster image files (`.jpg`, `.png`, `.webp`, `.gif`). PDFs are limited to 1 MB and 100 pages; all attached/extracted text is limited to 12,000 characters. Up to three images can be attached; the browser resizes and JPEG-compresses them before sending them to the configured inference provider. Scanned PDFs that need OCR are not supported. Hosted answers use the text and images supplied with the question; they do not query the local ChromaDB collection or return indexed-corpus citations. Uploaded content is sent to the configured inference provider for answering.
 
 The browser supports Arabic and English. Voice input uses browser speech recognition to fill the message box; audio recordings are not uploaded to Dalil. Provider quota and availability can vary, so the demo has no uptime guarantee.
 
@@ -744,7 +744,7 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 | `KEEP_ALIVE` | `5m` | Ollama model retention hint. |
 | `THINK` | `false` | Thinking option where supported. |
 | `NUM_CTX` | `4096` | Configured context window. |
-| `MAX_NEW_TOKENS` | `512` | Default output budget; configurable up to Groq Qwen 3.8 27B's 16,384-token completion limit. Larger values require a correspondingly larger prompt/context budget and may increase latency and quota use. |
+| `MAX_NEW_TOKENS` | `2048` | Default output budget. The web route automatically requests continuation when a response hits the generation limit, up to three additional generations; larger budgets may increase latency and quota use. |
 | `TEMPERATURE` | `0.0` | Generation sampling temperature. |
 | `TOP_K` | unset | Optional top-k sampling setting. |
 | `TOP_P` | unset | Optional top-p sampling setting. |
@@ -752,7 +752,7 @@ Generated databases, model snapshots, evaluation outputs, and local assets can d
 | `PUBLIC_MODE` | `false` | Enables stricter public configuration validation; local mode is default. |
 | `COOKIE_SECURE` | `false` | Secure transport setting required by public-mode validation; hosted tab sessions use an opaque session header. |
 | `ALLOWED_ORIGINS` | empty | HTTPS origins required in public mode; same-origin requests are also accepted automatically. |
-| `MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum HTTP body size; uploaded PDF files are capped at 1 MB. |
+| `MAX_REQUEST_BODY_BYTES` | `1048576` | Maximum HTTP body size; uploaded PDFs and compressed image requests stay within this 1 MiB bound. |
 | `MAX_MESSAGE_CHARS` | `4000` | Maximum user message size. |
 | `MAX_ACTIVE_SESSIONS` | `25` | Maximum active anonymous sessions. |
 | `MAX_CONVERSATIONS_PER_SESSION` | `5` | Maximum conversations for one session. |
