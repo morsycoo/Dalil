@@ -8,6 +8,7 @@ import logging
 import secrets
 import threading
 from io import BytesIO
+from zipfile import BadZipFile, ZipFile
 from collections.abc import Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -52,7 +53,7 @@ ServiceFactory = Callable[..., tuple[Any, Any]]
 SESSION_COOKIE = "hadota_session"
 SESSION_MAX_AGE = 14400
 SESSION_CLEANUP_INTERVAL_SECONDS = 60
-DEFAULT_MAX_REQUEST_BODY_BYTES = 1048576
+DEFAULT_MAX_REQUEST_BODY_BYTES = 4194304
 logger = logging.getLogger("dalil.web")
 
 
@@ -483,6 +484,25 @@ def create_app(
         """Liveness: the web process is responding, regardless of Ollama state."""
         return JSONResponse(status_code=200, content={"status": "ok"})
 
+    @application.get("/api/capabilities")
+    async def capabilities(request: Request) -> dict[str, Any]:
+        """Return upload limits that match the active inference provider."""
+        settings = getattr(request.app.state, "settings", None)
+        is_hosted = getattr(settings, "runtime_provider", "ollama") == "groq"
+        return {
+            "max_file_bytes": min(
+                4_194_304,
+                getattr(settings, "max_request_body_bytes", DEFAULT_MAX_REQUEST_BODY_BYTES),
+            ),
+            "max_document_text_chars": 100_000 if is_hosted else 12_000,
+            "max_images": 3,
+            "max_request_body_bytes": getattr(
+                settings, "max_request_body_bytes", DEFAULT_MAX_REQUEST_BODY_BYTES
+            ),
+            "supported_document_extensions": [".txt", ".md", ".pdf", ".docx"],
+            "supported_image_extensions": [".png", ".jpg", ".jpeg", ".webp", ".gif"],
+        }
+
     @application.get("/api/ready")
     async def ready(request: Request) -> JSONResponse:
         """Readiness: Ollama is reachable and the configured model is installed."""
@@ -547,55 +567,87 @@ def create_app(
         return SessionResponse(session_id=session.session_id)
 
     @application.post("/api/documents/extract")
-    async def extract_uploaded_pdf(
+    async def extract_uploaded_document(
         request: Request,
         filename: str = Query(min_length=1, max_length=200),
     ):
-        """Extract selectable text from a small PDF for browser-side Document QA."""
+        """Extract bounded native text from a PDF or DOCX upload."""
 
         session_id = get_session_id(request)
         manager: SessionManager = request.app.state.session_manager
         manager.get_session(session_id)
 
-        if not filename.lower().endswith(".pdf"):
-            return public_error(422, "Only PDF files can be extracted here.")
+        settings = getattr(request.app.state, "settings", None)
+        max_file_bytes = getattr(settings, "max_request_body_bytes", 4_194_304)
+        max_text_chars = (
+            100_000
+            if getattr(settings, "runtime_provider", "ollama") == "groq"
+            else 12_000
+        )
+        extension = Path(filename).suffix.lower()
+        if extension not in {".pdf", ".docx"}:
+            return public_error(422, "Only PDF and DOCX files can be extracted here.")
 
-        pdf_bytes = await request.body()
-        if not pdf_bytes:
-            return public_error(422, "The PDF file is empty.")
-        if len(pdf_bytes) > 1_048_576:
-            return public_error(413, "PDF files must be 1 MB or smaller.")
-        if not pdf_bytes.startswith(b"%PDF-"):
-            return public_error(422, "The uploaded file is not a valid PDF.")
+        document_bytes = await request.body()
+        if not document_bytes:
+            return public_error(422, "The uploaded document is empty.")
+        if len(document_bytes) > max_file_bytes:
+            return public_error(413, "Documents must be 4 MB or smaller.")
 
         try:
-            reader = PdfReader(BytesIO(pdf_bytes), strict=False)
-            if reader.is_encrypted:
-                return public_error(422, "Password-protected PDFs are not supported.")
-            if len(reader.pages) > 100:
-                return public_error(422, "PDF files are limited to 100 pages.")
-            page_texts = []
-            extracted_length = 0
-            for page in reader.pages:
-                page_text = page.extract_text() or ""
-                extracted_length += len(page_text)
-                if extracted_length > 12000:
-                    return public_error(
-                        422,
-                        "The extracted PDF text exceeds 12,000 characters.",
+            if extension == ".pdf":
+                if not document_bytes.startswith(b"%PDF-"):
+                    return public_error(422, "The uploaded file is not a valid PDF.")
+                reader = PdfReader(BytesIO(document_bytes), strict=False)
+                if reader.is_encrypted:
+                    return public_error(422, "Password-protected PDFs are not supported.")
+                if len(reader.pages) > 100:
+                    return public_error(422, "PDF files are limited to 100 pages.")
+                page_texts = []
+                extracted_length = 0
+                for page in reader.pages:
+                    page_text = page.extract_text() or ""
+                    extracted_length += len(page_text)
+                    if extracted_length > max_text_chars:
+                        return public_error(
+                            413,
+                            f"The extracted document text exceeds {max_text_chars:,} characters.",
+                        )
+                    page_texts.append(page_text)
+                extracted_text = "\n\n".join(page_texts).strip()
+            else:
+                with ZipFile(BytesIO(document_bytes)) as archive:
+                    if sum(item.file_size for item in archive.infolist()) > 20_000_000:
+                        return public_error(413, "The DOCX contents exceed the extraction limit.")
+                    if "word/document.xml" not in archive.namelist():
+                        return public_error(422, "The uploaded file is not a valid DOCX document.")
+                from docx import Document
+
+                docx = Document(BytesIO(document_bytes))
+                text_parts = [paragraph.text for paragraph in docx.paragraphs if paragraph.text]
+                for table in docx.tables:
+                    text_parts.extend(
+                        "\t".join(cell.text for cell in row.cells)
+                        for row in table.rows
                     )
-                page_texts.append(page_text)
-            extracted_text = "\n\n".join(page_texts).strip()
+                extracted_text = "\n".join(text_parts).strip()
+        except (BadZipFile, ValueError, OSError):
+            return public_error(422, "Could not extract text from this document.")
         except Exception:
-            return public_error(422, "Could not extract text from this PDF.")
+            return public_error(422, "Could not extract text from this document.")
 
         if not extracted_text:
-            return public_error(
-                422,
-                "This PDF has no selectable text. Scanned PDFs need OCR, which is not available.",
+            message = (
+                "This PDF has no selectable text. Scanned PDFs need OCR, which is not available."
+                if extension == ".pdf"
+                else "This DOCX document does not contain extractable text."
             )
-        if len(extracted_text) > 12000:
-            return public_error(422, "The extracted PDF text exceeds 12,000 characters.")
+            return public_error(422, message)
+        if len(extracted_text) > max_text_chars:
+            return public_error(
+                413,
+                f"The extracted document text exceeds {max_text_chars:,} characters.",
+            )
 
         return {"document_name": filename, "document_text": extracted_text}
 
@@ -813,6 +865,16 @@ def create_app(
         settings = getattr(request.app.state, "settings", None)
         if len(payload.content) > getattr(settings, "max_message_chars", 4000):
             return public_error(422, "The message exceeds the configured length limit.")
+        max_document_text_chars = (
+            100_000
+            if getattr(settings, "runtime_provider", "ollama") == "groq"
+            else 12_000
+        )
+        if payload.document_text and len(payload.document_text) > max_document_text_chars:
+            return public_error(
+                413,
+                f"The uploaded document text exceeds {max_document_text_chars:,} characters.",
+            )
 
         enforce_generation_rate_limit(request, session_id)
         semaphore = request.app.state.generation_semaphore

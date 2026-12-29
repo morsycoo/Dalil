@@ -46,7 +46,7 @@ class SendMessageRequest(StrictRequestModel):
         default="general_chat",
         description="Assistant mode for this message.",
     )
-    document_text: str | None = Field(default=None, max_length=12000)
+    document_text: str | None = Field(default=None, max_length=100000)
     document_name: str | None = Field(default=None, max_length=200)
     images: list[str] = Field(default_factory=list, max_length=3)
     language: Literal["ar", "en"] = Field(
@@ -69,11 +69,11 @@ class SendMessageRequest(StrictRequestModel):
         if any(
             not isinstance(image, str)
             or not image.startswith("data:image/jpeg;base64,")
-            or len(image) > 880_000
+            or len(image) > 3_500_000
             for image in value
         ):
             raise ValueError("images must be bounded JPEG data URLs.")
-        if sum(map(len, value)) > 880_000:
+        if sum(map(len, value)) > 3_500_000:
             raise ValueError("Combined image data exceeds the request limit.")
         return value
 

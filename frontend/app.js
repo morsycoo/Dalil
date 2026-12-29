@@ -14,7 +14,8 @@
     language: (() => { try { return localStorage.getItem("dalil-language") === "en" ? "en" : "ar"; } catch (_) { return "ar"; } })(),
     recognition: null,
     documents: [],
-    images: []
+    images: [],
+    uploadLimits: { maxFileBytes: 4194304, maxDocumentTextChars: 12000, maxImages: 3 }
   };
 
   const transcript = $("transcript");
@@ -31,8 +32,8 @@
   let navigationVersion = 0;
 
   const ui = {
-    ar: {brand:"DALIL | دليل",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الملفات والصور المرفقة تُرسل إلى مزود الاستدلال للإجابة. الإملاء يتحول إلى نص عبر المتصفح ولا يرفع دليل التسجيل الصوتي.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال",sessionNote:"محادثات مؤقتة — بدون حساب",endSession:"إنهاء الجلسة وحذف المحادثات",messageLabel:"نص الرسالة",insufficient:"الأدلة غير كافية",menu:"خيارات المحادثة",pinned:"مثبّت",saveError:"تعذر حفظ خيارات المحادثة في هذا المتصفح.",retry:"إعادة المحاولة",sendError:"تعذر إرسال الرسالة.",attachments:"إرفاق مستند أو صورة",fileTypes:"اختر TXT أو Markdown أو PDF نصيًا أو صورة PNG/JPG/WebP/GIF.",imageLimit:"يمكن إرفاق ٣ صور كحد أقصى في الرسالة.",imageTooLarge:"تعذر تجهيز الصورة بالحجم المسموح. جرّب صورة أصغر."},
-    en: {brand:"DALIL | دليل",newChat:"New chat",history:"Your conversations",work:"Workspace",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Attached documents and images are sent to the inference provider to answer your question. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect",sessionNote:"Temporary conversations — no account",endSession:"End session and delete conversations",messageLabel:"Message text",insufficient:"Evidence is insufficient",menu:"Conversation options",pinned:"Pinned",saveError:"Could not save conversation options in this browser.",retry:"Retry",sendError:"Could not send the message.",attachments:"Attach a document or image",fileTypes:"Choose TXT, Markdown, text PDF, or PNG/JPG/WebP/GIF images.",imageLimit:"You can attach up to 3 images per message.",imageTooLarge:"Could not prepare this image within the size limit. Try a smaller image."}
+    ar: {brand:"DALIL | دليل",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الملفات والصور المرفقة تُرسل إلى مزود الاستدلال للإجابة. الإملاء يتحول إلى نص عبر المتصفح ولا يرفع دليل التسجيل الصوتي.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال",sessionNote:"محادثات مؤقتة — بدون حساب",endSession:"إنهاء الجلسة وحذف المحادثات",messageLabel:"نص الرسالة",insufficient:"الأدلة غير كافية",menu:"خيارات المحادثة",pinned:"مثبّت",saveError:"تعذر حفظ خيارات المحادثة في هذا المتصفح.",retry:"إعادة المحاولة",sendError:"تعذر إرسال الرسالة.",attachments:"إرفاق مستند أو صورة",fileTypes:"اختر TXT أو Markdown أو PDF أو Word بصيغة DOCX أو صورة PNG/JPG/WebP/GIF.",fileTooLarge:"الحد الأقصى لحجم المستند ٤ ميجابايت.",textLimit:"تجاوز النص المستخرج الحد المناسب لمزود التشغيل الحالي.",imageLimit:"يمكن إرفاق ٣ صور كحد أقصى في الرسالة.",imageTooLarge:"تعذر تجهيز الصورة ضمن حد حجم الطلب. جرّب تقليل عدد الصور أو اختيار صور أصغر."},
+    en: {brand:"DALIL | دليل",newChat:"New chat",history:"Your conversations",work:"Workspace",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Attached documents and images are sent to the inference provider to answer your question. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect",sessionNote:"Temporary conversations — no account",endSession:"End session and delete conversations",messageLabel:"Message text",insufficient:"Evidence is insufficient",menu:"Conversation options",pinned:"Pinned",saveError:"Could not save conversation options in this browser.",retry:"Retry",sendError:"Could not send the message.",attachments:"Attach a document or image",fileTypes:"Choose TXT, Markdown, PDF, DOCX, or PNG/JPG/WebP/GIF images.",fileTooLarge:"Each document can be up to 4 MB.",textLimit:"The extracted text exceeds this runtime's supported limit.",imageLimit:"You can attach up to 3 images per message.",imageTooLarge:"Could not prepare the images within the request size limit. Try fewer or smaller images."}
   };
   const t = key => (ui[state.language] || ui.ar)[key];
   function applyLanguage() {
@@ -53,10 +54,10 @@
   $("language-toggle").addEventListener("click",()=>{state.language=state.language==="ar"?"en":"ar";applyLanguage();});
   async function prepareImage(file) {
     if (typeof createImageBitmap !== "function") throw new Error("image_not_supported");
-    if (file.size > 12 * 1024 * 1024) throw new Error("image_too_large");
+    if (file.size > 20 * 1024 * 1024) throw new Error("image_too_large");
     const bitmap = await createImageBitmap(file);
     try {
-      let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      let scale = Math.min(1, 2560 / Math.max(bitmap.width, bitmap.height));
       for (let resize = 0; resize < 4; resize += 1) {
         const canvas = document.createElement("canvas");
         canvas.width = Math.max(1, Math.round(bitmap.width * scale));
@@ -66,9 +67,9 @@
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, canvas.width, canvas.height);
         context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        for (const quality of [0.84, 0.76, 0.68, 0.60, 0.52]) {
+        for (const quality of [0.90, 0.84, 0.76, 0.68, 0.60, 0.52]) {
           const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-          if (blob && blob.size <= 600 * 1024) {
+          if (blob && blob.size <= 1_100_000) {
             return await new Promise((resolve, reject) => {
               const reader = new FileReader();
               reader.onload = () => resolve(reader.result);
@@ -77,7 +78,7 @@
             });
           }
         }
-        scale *= 0.78;
+        scale *= 0.82;
       }
       throw new Error("image_too_large");
     } finally {
@@ -94,10 +95,10 @@
     for (const file of files) {
       const isImage = /^image\/(png|jpeg|webp|gif)$/i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
       if (isImage) {
-        if (state.images.length >= 3) { showToast(t("imageLimit")); continue; }
+        if (state.images.length >= state.uploadLimits.maxImages) { showToast(t("imageLimit")); continue; }
         try {
           const dataUrl = await prepareImage(file);
-          if (imageDataLength + dataUrl.length > 880000) { showToast(t("imageTooLarge")); continue; }
+          if (imageDataLength + dataUrl.length > 3500000) { showToast(t("imageTooLarge")); continue; }
           imageDataLength += dataUrl.length;
           state.images.push({ name: file.name, dataUrl });
         } catch (_) {
@@ -105,14 +106,14 @@
         }
         continue;
       }
-      if (!/\.(txt|md|pdf)$/i.test(file.name)) { showToast(t("fileTypes")); continue; }
-      if (file.size > 1048576) { showToast(state.language === "en" ? "Each document must be 1 MB or smaller." : "يجب ألا يتجاوز حجم كل مستند ١ ميجابايت."); continue; }
+      if (!/\.(txt|md|pdf|docx)$/i.test(file.name)) { showToast(t("fileTypes")); continue; }
+      if (file.size > state.uploadLimits.maxFileBytes) { showToast(t("fileTooLarge")); continue; }
       let text;
       try {
-        if (/\.pdf$/i.test(file.name)) {
+        if (/\.(pdf|docx)$/i.test(file.name)) {
           const extracted = await api(`/api/documents/extract?filename=${encodeURIComponent(file.name)}`, {
             method: "POST",
-            headers: { "Content-Type": "application/pdf" },
+            headers: { "Content-Type": /\.pdf$/i.test(file.name) ? "application/pdf" : "application/vnd.openxmlformats-officedocument.wordprocessingml.document" },
             body: await file.arrayBuffer()
           });
           text = extracted.document_text;
@@ -121,12 +122,12 @@
         }
       } catch (error) {
         showToast(error.status === 413
-          ? (state.language === "en" ? "The PDF is larger than 1 MB." : "حجم ملف PDF أكبر من ١ ميجابايت.")
-          : (state.language === "en" ? "Could not read this file. Try a text-based PDF or TXT/Markdown file." : "تعذر قراءة الملف. جرّب PDF يحتوي على نص قابل للتحديد أو ملف TXT/Markdown."));
+          ? t("fileTooLarge")
+          : (state.language === "en" ? "Could not read this file. Try a text-based PDF or DOCX, TXT, or Markdown file." : "تعذر قراءة الملف. جرّب PDF نصيًا أو DOCX أو TXT أو Markdown."));
         continue;
       }
       total += text.length;
-      if (total > 12000) { state.documents = []; showToast(state.language === "en" ? "The combined extracted-text limit is 12,000 characters." : "الحد الإجمالي للنص المستخرج من الملفات ١٢٬٠٠٠ حرف."); break; }
+      if (total > state.uploadLimits.maxDocumentTextChars) { state.documents = []; showToast(t("textLimit")); break; }
       state.documents.push({name:file.name,text});
     }
     $("document-list").textContent = [...state.documents, ...state.images].map(item => item.name).join(" · ");
@@ -181,6 +182,23 @@
       throw error;
     }
     return data;
+  }
+
+  async function loadUploadLimits() {
+    try {
+      const limits = await api("/api/capabilities");
+      if (Number.isInteger(limits.max_file_bytes) && limits.max_file_bytes > 0) {
+        state.uploadLimits.maxFileBytes = limits.max_file_bytes;
+      }
+      if (Number.isInteger(limits.max_document_text_chars) && limits.max_document_text_chars > 0) {
+        state.uploadLimits.maxDocumentTextChars = limits.max_document_text_chars;
+      }
+      if (Number.isInteger(limits.max_images) && limits.max_images > 0) {
+        state.uploadLimits.maxImages = limits.max_images;
+      }
+    } catch (_) {
+      // Keep conservative defaults if the capability route is unavailable.
+    }
   }
 
   function showToast(message) {
@@ -1077,6 +1095,7 @@
 
   async function init() {
     try {
+      await loadUploadLimits();
       await ensureSession();
       await refreshConversations();
       setConnection(true, "\u062c\u0627\u0647\u0632");

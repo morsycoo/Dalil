@@ -32,7 +32,7 @@ class RuntimeSettings(BaseModel):
     public_mode: bool = False
 
     # Web API resource-safety limits. Public mode is deliberately bounded.
-    max_request_body_bytes: int = Field(default=1048576, ge=1024, le=1048576)
+    max_request_body_bytes: int = Field(default=4194304, ge=1024, le=4194304)
     max_message_chars: int = Field(default=4000, ge=1, le=4000)
     max_active_sessions: int = Field(default=25, ge=1, le=100)
     max_conversations_per_session: int = Field(default=5, ge=1, le=20)
@@ -253,7 +253,7 @@ def validate_public_mode_settings(settings: RuntimeSettings) -> None:
     # They prevent a public configuration from disabling or greatly weakening
     # the core resource protections for this local-machine inference service.
     public_limits = (
-        settings.max_request_body_bytes <= 1048576,
+        settings.max_request_body_bytes <= 4194304,
         settings.max_message_chars <= 4000,
         settings.max_active_sessions <= 25,
         settings.max_conversations_per_session <= 5,

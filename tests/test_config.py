@@ -324,7 +324,7 @@ def test_validate_public_mode_settings_rejects_unsafe_configuration(
 
 def test_web_resource_limits_have_safe_defaults() -> None:
     settings = load_settings(environ={})
-    assert settings.max_request_body_bytes == 1048576
+    assert settings.max_request_body_bytes == 4194304
     assert settings.max_message_chars == 4000
     assert settings.max_active_sessions == 25
     assert settings.max_conversations_per_session == 5

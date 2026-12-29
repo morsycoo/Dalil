@@ -121,11 +121,11 @@ class GenerationRequest(BaseModel):
         if any(
             not isinstance(image, str)
             or not image.startswith("data:image/jpeg;base64,")
-            or len(image) > 880_000
+            or len(image) > 3_500_000
             for image in value
         ):
             raise ValueError("images must be bounded JPEG data URLs.")
-        if sum(map(len, value)) > 880_000:
+        if sum(map(len, value)) > 3_500_000:
             raise ValueError("Combined image data exceeds the request limit.")
         return value
 
