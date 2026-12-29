@@ -13,7 +13,8 @@
     mode: "general_chat",
     language: (() => { try { return localStorage.getItem("dalil-language") === "en" ? "en" : "ar"; } catch (_) { return "ar"; } })(),
     recognition: null,
-    documents: []
+    documents: [],
+    images: []
   };
 
   const transcript = $("transcript");
@@ -30,8 +31,8 @@
   let navigationVersion = 0;
 
   const ui = {
-    ar: {brand:"DALIL | دليل",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الإملاء يتحول إلى نص عبر المتصفح وقد يعالج الصوت وفق إعداداته؛ لا يرفعه دليل إلى خادمه.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال",sessionNote:"محادثات مؤقتة — بدون حساب",endSession:"إنهاء الجلسة وحذف المحادثات",messageLabel:"نص الرسالة",insufficient:"الأدلة غير كافية",menu:"خيارات المحادثة",pinned:"مثبّت",saveError:"تعذر حفظ خيارات المحادثة في هذا المتصفح.",retry:"إعادة المحاولة",sendError:"تعذر إرسال الرسالة."},
-    en: {brand:"DALIL | دليل",newChat:"New chat",history:"Your conversations",work:"Workspace",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings to its server.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect",sessionNote:"Temporary conversations — no account",endSession:"End session and delete conversations",messageLabel:"Message text",insufficient:"Evidence is insufficient",menu:"Conversation options",pinned:"Pinned",saveError:"Could not save conversation options in this browser.",retry:"Retry",sendError:"Could not send the message."}
+    ar: {brand:"DALIL | دليل",newChat:"محادثة جديدة",history:"محادثاتك السابقة",work:"مساحة العمل",k1:"مساعدك المحلي للمعرفة",k2:"أهلًا بك في دليل",h1:"اسأل عن معرفتك",h2:"وشوف دليلك للمصدر.",body:"إجابات مستندة إلى مستنداتك المحلية، مع مصادر واضحة تقدر ترجع لها.\nاكتب فكرتك وابدأ حوارك.",p:["اسأل عن مكوّنات المشروع","اسأل عن حدود التشغيل","افهم كيف تعمل الاستشهادات"],q:["ما العمليات التي يعرّفها RuntimeInterface؟","ما حدود الجلسات ومعدلات التوليد في التطبيق؟","اشرح كيف يحتفظ Document QA بالمصادر والاستشهادات."],general:"محادثة عامة",docs:"اسأل مستنداتك",placeholder:"اكتب رسالتك هنا...",send:"إرسال",hint:"Enter للإرسال · Shift + Enter لسطر جديد",privacy:"المحادثات مؤقتة. لا ترسل كلمات مرور أو مفاتيح API أو بيانات حساسة؛ تُحذف المحادثات عند انتهاء الجلسة أو إعادة تشغيل التطبيق. الملفات والصور المرفقة تُرسل إلى مزود الاستدلال للإجابة. الإملاء يتحول إلى نص عبر المتصفح ولا يرفع دليل التسجيل الصوتي.",mic:"إملاء صوتي",unsupported:"الإملاء الصوتي غير مدعوم في هذا المتصفح.",denied:"تعذر استخدام الميكروفون. تحقق من الإذن أو اكتب رسالتك.",none:"لم ألتقط كلامًا. حاول مجددًا أو اكتب رسالتك.",listening:"أستمع الآن…",inserted:"أُضيف النص إلى مربع الرسالة. راجعه ثم أرسله.",ready:"جاهز للاتصال",sessionNote:"محادثات مؤقتة — بدون حساب",endSession:"إنهاء الجلسة وحذف المحادثات",messageLabel:"نص الرسالة",insufficient:"الأدلة غير كافية",menu:"خيارات المحادثة",pinned:"مثبّت",saveError:"تعذر حفظ خيارات المحادثة في هذا المتصفح.",retry:"إعادة المحاولة",sendError:"تعذر إرسال الرسالة.",attachments:"إرفاق مستند أو صورة",fileTypes:"اختر TXT أو Markdown أو PDF نصيًا أو صورة PNG/JPG/WebP/GIF.",imageLimit:"يمكن إرفاق ٣ صور كحد أقصى في الرسالة.",imageTooLarge:"تعذر تجهيز الصورة بالحجم المسموح. جرّب صورة أصغر."},
+    en: {brand:"DALIL | دليل",newChat:"New chat",history:"Your conversations",work:"Workspace",k1:"Your local knowledge assistant",k2:"Welcome to Dalil",h1:"Ask about your knowledge",h2:"and follow the evidence.",body:"Answers grounded in your documents, with clear sources you can inspect.\nWrite a question to start a conversation.",p:["Ask about project components","Ask about runtime limits","Understand source citations"],q:["What operations does RuntimeInterface expose?","What session and generation limits does the app enforce?","How does Document QA preserve sources and citations?"],general:"General chat",docs:"Ask your documents",placeholder:"Write your message here...",send:"Send",hint:"Enter to send · Shift + Enter for a new line",privacy:"Conversations are temporary. Do not send passwords, API keys, or sensitive data. Attached documents and images are sent to the inference provider to answer your question. Browser speech recognition may process audio under its own settings; Dalil does not upload recordings.",mic:"Voice dictation",unsupported:"Voice dictation is not supported in this browser.",denied:"Microphone access failed. Check permission or type your message.",none:"No speech detected. Try again or type your message.",listening:"Listening…",inserted:"Text added to the message box. Review it, then send.",ready:"Ready to connect",sessionNote:"Temporary conversations — no account",endSession:"End session and delete conversations",messageLabel:"Message text",insufficient:"Evidence is insufficient",menu:"Conversation options",pinned:"Pinned",saveError:"Could not save conversation options in this browser.",retry:"Retry",sendError:"Could not send the message.",attachments:"Attach a document or image",fileTypes:"Choose TXT, Markdown, text PDF, or PNG/JPG/WebP/GIF images.",imageLimit:"You can attach up to 3 images per message.",imageTooLarge:"Could not prepare this image within the size limit. Try a smaller image."}
   };
   const t = key => (ui[state.language] || ui.ar)[key];
   function applyLanguage() {
@@ -41,8 +42,8 @@
       currentTitle.textContent = t("newChat");
     }
     $("language-toggle").textContent = en ? "العربية" : "English"; $(".brand").setAttribute("aria-label", t("brand"));
-    $("document-input").parentElement.title = en ? "Attach TXT, Markdown, or PDF files" : "إرفاق ملفات TXT أو Markdown أو PDF";
-    $("document-input").parentElement.setAttribute("aria-label", en ? "Attach TXT, Markdown, or PDF files" : "إرفاق ملفات TXT أو Markdown أو PDF");
+    $("document-input").parentElement.title = t("attachments");
+    $("document-input").parentElement.setAttribute("aria-label", t("attachments"));
     $("new-chat").innerHTML = '<span aria-hidden="true">+</span> ' + t("newChat"); $(".sidebar-heading").textContent=t("history"); $(".eyebrow").textContent=t("work");
     document.querySelectorAll(".welcome-kicker")[0].textContent=t("k1"); document.querySelectorAll(".welcome-kicker")[1].textContent=t("k2"); $(".welcome h1").innerHTML=t("h1")+"<br><span>"+t("h2")+"</span>"; $(".welcome > p").textContent=t("body"); $(".welcome > p").style.whiteSpace="pre-line";
     document.querySelectorAll(".suggestions button").forEach((b,i)=>{b.children[1].textContent=t("p")[i];b.dataset.prompt=t("q")[i];});
@@ -50,13 +51,62 @@
     $("connection-label").textContent=state.sessionReady?(en?"Ready":"جاهز"):t("ready"); $("session-note").textContent=t("sessionNote"); $("end-session").textContent=t("endSession"); $("message-label").textContent=t("messageLabel"); renderConversationList(); try{localStorage.setItem("dalil-language",state.language);}catch(_){}
   }
   $("language-toggle").addEventListener("click",()=>{state.language=state.language==="ar"?"en":"ar";applyLanguage();});
+  async function prepareImage(file) {
+    if (typeof createImageBitmap !== "function") throw new Error("image_not_supported");
+    if (file.size > 12 * 1024 * 1024) throw new Error("image_too_large");
+    const bitmap = await createImageBitmap(file);
+    try {
+      let scale = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      for (let resize = 0; resize < 4; resize += 1) {
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d", { alpha: false });
+        if (!context) throw new Error("image_not_supported");
+        context.fillStyle = "#ffffff";
+        context.fillRect(0, 0, canvas.width, canvas.height);
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        for (const quality of [0.84, 0.76, 0.68, 0.60, 0.52]) {
+          const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+          if (blob && blob.size <= 600 * 1024) {
+            return await new Promise((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(reader.result);
+              reader.onerror = () => reject(new Error("image_read_failed"));
+              reader.readAsDataURL(blob);
+            });
+          }
+        }
+        scale *= 0.78;
+      }
+      throw new Error("image_too_large");
+    } finally {
+      bitmap.close();
+    }
+  }
+
   $("document-input").addEventListener("change", async (event) => {
     const files = Array.from(event.target.files || []);
     state.documents = [];
+    state.images = [];
     let total = 0;
+    let imageDataLength = 0;
     for (const file of files) {
-      if (!/\.(txt|md|pdf)$/i.test(file.name)) { showToast(state.language === "en" ? "Choose a .txt, .md, or text-based .pdf file." : "اختر ملف TXT أو Markdown أو PDF نصي."); continue; }
-      if (file.size > 1048576) { showToast(state.language === "en" ? "Each file must be 1 MB or smaller." : "يجب ألا يتجاوز حجم كل ملف ١ ميجابايت."); continue; }
+      const isImage = /^image\/(png|jpeg|webp|gif)$/i.test(file.type) || /\.(png|jpe?g|webp|gif)$/i.test(file.name);
+      if (isImage) {
+        if (state.images.length >= 3) { showToast(t("imageLimit")); continue; }
+        try {
+          const dataUrl = await prepareImage(file);
+          if (imageDataLength + dataUrl.length > 880000) { showToast(t("imageTooLarge")); continue; }
+          imageDataLength += dataUrl.length;
+          state.images.push({ name: file.name, dataUrl });
+        } catch (_) {
+          showToast(t("imageTooLarge"));
+        }
+        continue;
+      }
+      if (!/\.(txt|md|pdf)$/i.test(file.name)) { showToast(t("fileTypes")); continue; }
+      if (file.size > 1048576) { showToast(state.language === "en" ? "Each document must be 1 MB or smaller." : "يجب ألا يتجاوز حجم كل مستند ١ ميجابايت."); continue; }
       let text;
       try {
         if (/\.pdf$/i.test(file.name)) {
@@ -79,8 +129,8 @@
       if (total > 12000) { state.documents = []; showToast(state.language === "en" ? "The combined extracted-text limit is 12,000 characters." : "الحد الإجمالي للنص المستخرج من الملفات ١٢٬٠٠٠ حرف."); break; }
       state.documents.push({name:file.name,text});
     }
-    $("document-list").textContent = state.documents.map(item => item.name).join(" · ");
-    if (state.documents.length) setSelectedMode("document_qa");
+    $("document-list").textContent = [...state.documents, ...state.images].map(item => item.name).join(" · ");
+    if (state.documents.length || state.images.length) setSelectedMode("document_qa");
     event.target.value = "";
   });
   $("dictation-button").addEventListener("click",()=>{
@@ -432,17 +482,6 @@
         }
       });
       actions.appendChild(copy);
-
-      if (options.continuationAvailable === true) {
-        const continueButton = document.createElement("button");
-        continueButton.type = "button";
-        continueButton.className = "continue-answer-button";
-        continueButton.textContent = state.language === "en" ? "Continue answer" : "كمّل الإجابة";
-        continueButton.addEventListener("click", () => {
-          continueMessage(article, continueButton);
-        });
-        actions.appendChild(continueButton);
-      }
 
       article.appendChild(actions);
     }
@@ -820,10 +859,10 @@
     if (!content) return;
 
     const mode = retryOptions.mode || state.mode;
-    if (mode === "document_qa" && state.documents.length === 0) {
+    if (mode === "document_qa" && state.documents.length === 0 && state.images.length === 0) {
       showToast(state.language === "en"
-        ? "Attach a .txt, .md, or text-based .pdf file before asking about a document."
-        : "أرفق ملف TXT أو Markdown أو PDF نصي قبل سؤال المستندات.");
+        ? "Attach a document or image before asking about it."
+        : "أرفق مستندًا أو صورة قبل السؤال عنها.");
       return;
     }
     if (
@@ -860,7 +899,8 @@
           method: "POST",
           body: JSON.stringify({ content, mode, language: state.language,
             document_name: mode === "document_qa" ? state.documents.map(item => item.name).join(", ") || null : null,
-            document_text: mode === "document_qa" ? state.documents.map(item => item.text).join("\n\n") || null : null })
+            document_text: mode === "document_qa" ? state.documents.map(item => item.text).join("\n\n") || null : null,
+            images: state.images.map(item => item.dataUrl) })
         }
       );
 

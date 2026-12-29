@@ -16,7 +16,7 @@ def test_default_settings() -> None:
     assert settings.request_timeout_seconds == 120.0
     assert settings.keep_alive == "5m"
     assert settings.num_ctx == 4096
-    assert settings.max_new_tokens == 512
+    assert settings.max_new_tokens == 2048
     assert settings.temperature == 0.0
 
     assert settings.top_k is None

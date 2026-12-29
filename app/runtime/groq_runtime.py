@@ -96,9 +96,20 @@ class GroqRuntime:
         if request.stream:
             raise InvalidGenerationRequestError("generate() requires stream=False.")
         model = request.model or self.settings.groq_model_name
+        user_content: str | list[dict[str, Any]] = request.prompt
+        if request.images:
+            user_content = [{"type": "text", "text": request.prompt}]
+            user_content.extend(
+                {
+                    "type": "image_url",
+                    "image_url": {"url": image},
+                }
+                for image in request.images
+            )
+
         payload: dict[str, Any] = {
             "model": model,
-            "messages": [{"role": "user", "content": request.prompt}],
+            "messages": [{"role": "user", "content": user_content}],
             "temperature": request.temperature
             if request.temperature is not None
             else self.settings.temperature,

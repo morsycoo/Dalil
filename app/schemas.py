@@ -27,6 +27,12 @@ class GenerationRequest(BaseModel):
         description="The input text provided to the language model.",
     )
 
+    images: list[str] = Field(
+        default_factory=list,
+        max_length=3,
+        description="Optional JPEG data URLs attached to the user request.",
+    )
+
     format: Literal["json"] | dict[str, Any] | None = Field(
     default=None,
     description="Optional JSON mode or JSON Schema for structured output.",
@@ -106,6 +112,21 @@ class GenerationRequest(BaseModel):
         if not value.strip():
             raise ValueError("prompt must not be empty or whitespace-only.")
 
+        return value
+
+    @field_validator("images")
+    @classmethod
+    def validate_images(cls, value: list[str]) -> list[str]:
+        """Accept a small number of bounded JPEG data URLs only."""
+        if any(
+            not isinstance(image, str)
+            or not image.startswith("data:image/jpeg;base64,")
+            or len(image) > 880_000
+            for image in value
+        ):
+            raise ValueError("images must be bounded JPEG data URLs.")
+        if sum(map(len, value)) > 880_000:
+            raise ValueError("Combined image data exceeds the request limit.")
         return value
 
     @field_validator("model")

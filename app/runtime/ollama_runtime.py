@@ -282,6 +282,9 @@ class OllamaRuntime:
         if request.format is not None:
             payload["format"] = request.format
 
+        if request.images:
+            payload["images"] = [image.partition(",")[2] for image in request.images]
+
         return payload
 
     def generate(

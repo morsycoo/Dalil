@@ -59,7 +59,7 @@ class RuntimeSettings(BaseModel):
     )
 
     max_new_tokens: int = Field(
-        default=512,
+        default=2048,
         ge=1,
         le=16384,
     )
