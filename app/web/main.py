@@ -875,6 +875,16 @@ def create_app(
                 413,
                 f"The uploaded document text exceeds {max_document_text_chars:,} characters.",
             )
+        if (
+            payload.mode == "document_qa"
+            and payload.document_name
+            and not (payload.document_text or "").strip()
+            and not payload.images
+        ):
+            return public_error(
+                422,
+                "The uploaded document contains no usable text. Attach a non-empty text document or a text-based PDF/DOCX.",
+            )
 
         enforce_generation_rate_limit(request, session_id)
         semaphore = request.app.state.generation_semaphore
